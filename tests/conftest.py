@@ -79,6 +79,18 @@ def clean_db(_database):
     yield
 
 
+@pytest.fixture(autouse=True)
+def clean_source_pending(_database):
+    """Drop in-memory cache/Apify counters between tests."""
+    from app.sources import facebook_apify, geo
+
+    geo._pending.clear()
+    facebook_apify._pending_runs.clear()
+    yield
+    geo._pending.clear()
+    facebook_apify._pending_runs.clear()
+
+
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient

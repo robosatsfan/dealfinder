@@ -95,7 +95,8 @@ def _health(session: Session, source: str) -> SourceHealth:
     if row is None:
         row = SourceHealth(source=source)
         session.add(row)
-        session.flush()
+        # No flush: this runs before a source may write its own cache from a
+        # separate connection. The string primary key needs no generated id.
     return row
 
 
@@ -405,6 +406,15 @@ async def run_search(search_id: int, *, notify: bool = True, trigger: str = "sch
     from app.pipeline.ai_judge import persist_ai_side_effects
 
     persist_ai_side_effects(result)
+
+    # Source caches (geo lookup, Apify usage) were queued in memory while the
+    # run held SQLite's write lock; write them now that the session is closed.
+    # This also applies to a dry run: the lookup really happened.
+    from app.sources.facebook_apify import flush_apify_usage
+    from app.sources.geo import flush_geo_cache
+
+    flush_geo_cache()
+    flush_apify_usage()
     return result
 
 

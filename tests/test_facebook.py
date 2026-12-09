@@ -33,6 +33,7 @@ from app.sources.geo import (
     _CityCandidate,
     _pick_candidate,
     city_page_for_plz,
+    flush_geo_cache,
     lookup_plz,
 )
 from app.sources.http import Blocked
@@ -204,6 +205,11 @@ def test_lookup_plz():
     assert 13 < place.lng < 14
     assert lookup_plz("") is None
 
+    # The PLZ from the bug report is present in the bundled extract.
+    mainaschaff = lookup_plz("63814")
+    assert mainaschaff is not None
+    assert mainaschaff.place == "Mainaschaff"
+
 
 def test_nearest_city_page_and_50km_cutoff():
     near = _CityCandidate("near", 52.52, 13.40, "Berlin", "Stadt")
@@ -230,6 +236,14 @@ async def test_geo_cache_hit(monkeypatch):
     assert second.from_cache is True
     assert calls == ["Berlin"]
 
+    flush_geo_cache()
+    from app.db.models import GeoCache
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        row = session.get(GeoCache, "fb-city:10115")
+        assert row is not None and row.page_id == "111175118906315"
+
 
 async def test_geo_fallback_slug_when_lookup_fails(monkeypatch):
     async def broken(place):
@@ -239,6 +253,102 @@ async def test_geo_fallback_slug_when_lookup_fails(monkeypatch):
     target = await city_page_for_plz("10115")
     assert target.page_id == "berlin"
     assert target.label == "Berlin"
+
+
+async def test_geo_missing_data_falls_back_to_facebook_plz(monkeypatch):
+    """An install without app/data must still resolve valid German PLZs."""
+    async def fake_candidates(query):
+        assert query == "63814"
+        return [
+            _CityCandidate(
+                "63814-page", 49.9817, 9.09, "63814 Mainaschaff", "Mainaschaff · 10 Personen"
+            )
+        ]
+
+    monkeypatch.setattr("app.sources.geo.lookup_plz", lambda value: None)
+    monkeypatch.setattr("app.sources.geo.fetch_city_candidates", fake_candidates)
+    target = await city_page_for_plz("63814")
+    assert target.page_id == "63814-page"
+    assert "63814" in target.label
+
+
+async def test_geo_unknown_plz_raises_source_error(monkeypatch):
+    async def none(query):
+        return []
+
+    monkeypatch.setattr("app.sources.geo.lookup_plz", lambda value: None)
+    monkeypatch.setattr("app.sources.geo.fetch_city_candidates", none)
+    with pytest.raises(SourceError) as excinfo:
+        await city_page_for_plz("99999")
+    assert "could not resolve" in str(excinfo.value)
+
+
+async def test_run_search_caches_geo_without_locking_the_db(monkeypatch):
+    """Regression: the city lookup must not write from a second connection
+    while the run session holds SQLite's write lock (database is locked)."""
+    from app.db.models import GeoCache, Search
+    from app.db.session import session_scope
+    from app.pipeline.runner import run_search
+
+    runtime.update_settings(fb_mode="http", fb_default_plz="63814")
+
+    async def fake_candidates(place):
+        assert place == "63814"
+        return [
+            _CityCandidate(
+                "107924305897642", 49.97746, 9.08538, "Mainaschaff", "Mainaschaff · 10 Personen"
+            )
+        ]
+
+    monkeypatch.setattr("app.sources.geo.fetch_city_candidates", fake_candidates)
+    # Serve 63814 from the Facebook fallback, like an install without the data.
+    monkeypatch.setattr("app.sources.geo.lookup_plz", lambda value: None)
+
+    class FailingHTTP:
+        async def get(self, *args, **kwargs):
+            raise SourceError("offline in test")
+
+    monkeypatch.setattr("app.sources.facebook.get_http", lambda: FailingHTTP())
+
+    class FirstSource:
+        """Returns one listing so the run session flushes and takes the write
+        lock before the Facebook source resolves its city page."""
+
+        async def search(self, query):
+            return [
+                Listing(
+                    source="kleinanzeigen",
+                    external_id="k1",
+                    url="https://example.com/k1",
+                    title="junk iPhone",
+                    price=10.0,
+                )
+            ]
+
+    real_get_source = get_source
+
+    def fake_get_source(source_id):
+        return FirstSource() if source_id == "kleinanzeigen" else real_get_source(source_id)
+
+    monkeypatch.setattr("app.pipeline.runner.get_source", fake_get_source)
+
+    with session_scope() as session:
+        search = Search(
+            name="FB 63814",
+            sources=["kleinanzeigen", "facebook"],
+            query="iphone",
+            exclude_keywords="junk",
+        )
+        session.add(search)
+        session.flush()
+        search_id = search.id
+
+    result = await run_search(search_id, notify=True)
+
+    assert not any("database is locked" in error for error in result.errors), result.errors
+    with session_scope() as session:
+        row = session.get(GeoCache, "fb-city:63814")
+        assert row is not None and row.page_id == "107924305897642"
 
 
 # --------------------------------------------------------------------------

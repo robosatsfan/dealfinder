@@ -16,7 +16,7 @@ import json
 import logging
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -47,6 +47,12 @@ FB_GRAPHQL_HEADERS = {
 }
 
 _places: dict[str, "GeoPlace"] | None = None
+
+# Writes are collected in memory while a search run holds SQLite's single write
+# lock; flush_geo_cache() persists them once the run is over. SQLite would
+# deadlock here otherwise: the run's session cannot commit while it is awaiting
+# the source, and a second connection cannot write until that commit.
+_pending: dict[str, "CityTarget"] = {}
 
 
 @dataclass(frozen=True)
@@ -93,9 +99,13 @@ def _load_places() -> dict[str, GeoPlace]:
                     continue
                 if plz and place:
                     places[plz] = GeoPlace(plz=plz, place=place, lat=lat, lng=lng)
-    except OSError:  # pragma: no cover - packaged data is present
-        log.exception("GeoNames PLZ extract could not be read")
-    _places = places
+    except OSError:  # pragma: no cover - packaged data should be present
+        log.exception("GeoNames PLZ extract could not be read: %s", DATA_PATH)
+        return {}
+    # Do not cache an empty result: an older install may be missing the data
+    # file, and a later retry should not be poisoned by that first attempt.
+    if places:
+        _places = places
     return places
 
 
@@ -185,8 +195,9 @@ async def fetch_city_candidates(place: str) -> list[_CityCandidate]:
             "params": {
                 "caller": "MARKETPLACE",
                 # Facebook expects SUBCITY (no underscore); SUB_CITY makes the
-                # GraphQL server reject the whole request.
-                "page_category": ["CITY", "SUBCITY", "NEIGHBORHOOD"],
+                # GraphQL server reject the whole request. POSTAL_CODE is needed
+                # for small places that only match via their PLZ.
+                "page_category": ["CITY", "SUBCITY", "NEIGHBORHOOD", "POSTAL_CODE"],
                 "query": place,
             }
         },
@@ -213,8 +224,12 @@ def _aware(value: datetime | None) -> datetime | None:
 
 
 def _read_cache(plz: str) -> CityTarget | None:
+    key = _cache_key(plz)
+    pending = _pending.get(key)
+    if pending is not None:
+        return replace(pending, from_cache=True)
     with session_scope() as session:
-        row = session.get(GeoCache, _cache_key(plz))
+        row = session.get(GeoCache, key)
         if row is None:
             return None
         fetched = _aware(row.fetched_at)
@@ -231,17 +246,32 @@ def _read_cache(plz: str) -> CityTarget | None:
 
 
 def _write_cache(plz: str, target: CityTarget) -> None:
-    with session_scope() as session:
-        key = _cache_key(plz)
-        row = session.get(GeoCache, key)
-        if row is None:
-            row = GeoCache(key=key)
-        row.page_id = target.page_id
-        row.lat = target.lat
-        row.lng = target.lng
-        row.label = target.label
-        row.fetched_at = utcnow()
-        session.add(row)
+    _pending[_cache_key(plz)] = target
+
+
+def flush_geo_cache() -> None:
+    """Persist cache entries collected during a run. Never raises."""
+    if not _pending:
+        return
+    pending = dict(_pending)
+    try:
+        with session_scope() as session:
+            for key, target in pending.items():
+                row = session.get(GeoCache, key)
+                if row is None:
+                    row = GeoCache(key=key)
+                row.page_id = target.page_id
+                row.lat = target.lat
+                row.lng = target.lng
+                row.label = target.label
+                row.fetched_at = utcnow()
+                session.add(row)
+    except Exception:
+        log.warning("Could not persist geo cache", exc_info=True)
+        return
+    # Drop only what was written; a concurrent run may have queued more.
+    for key in pending:
+        _pending.pop(key, None)
 
 
 def _slug(place: str) -> str:
@@ -252,18 +282,58 @@ def _slug(place: str) -> str:
     return value[:80] or "berlin"
 
 
+async def _lookup_plz_direct(plz: str) -> CityTarget | None:
+    """Ask Facebook's own location search for the postal code.
+
+    This keeps valid PLZs working when the bundled GeoNames extract is missing
+    from an older/copied install. Facebook returns the PLZ's place page with
+    coordinates, so no local coordinates are required.
+    """
+    try:
+        candidates = await fetch_city_candidates(plz)
+    except Blocked:
+        raise
+    except Exception as exc:
+        log.warning("Facebook PLZ-only lookup failed for %s (%s)", plz, exc)
+        return None
+    if not candidates:
+        return None
+    matching = [candidate for candidate in candidates if plz in candidate.label]
+    pool = matching or candidates
+    picked = next((candidate for candidate in pool if _is_city(candidate)), pool[0])
+    return CityTarget(
+        page_id=picked.page_id,
+        lat=picked.lat,
+        lng=picked.lng,
+        label=picked.label or plz,
+        place=picked.label or plz,
+    )
+
+
 async def city_page_for_plz(value: str | None) -> CityTarget:
     """Resolve a PLZ to a Facebook city page id, with cache and slug fallback."""
     plz = normalise_plz(value)
     if not plz:
         raise SourceError("Facebook needs a PLZ")
-    place = lookup_plz(plz)
-    if place is None:
-        raise SourceError(f"Facebook: unknown German postal code {plz}")
 
     cached = _read_cache(plz)
     if cached is not None:
         return cached
+
+    place = lookup_plz(plz)
+    if place is None:
+        log.warning(
+            "PLZ %s is not in the bundled GeoNames extract; asking Facebook directly",
+            plz,
+        )
+        target = await _lookup_plz_direct(plz)
+        if target is None:
+            raise SourceError(
+                f"Facebook: could not resolve German postal code {plz} "
+                "(PLZ data missing or unknown)"
+            )
+        _write_cache(plz, target)
+        return target
 
     target: CityTarget | None = None
     try:

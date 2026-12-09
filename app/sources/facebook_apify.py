@@ -51,19 +51,48 @@ def actor_input(settings: Setting, search_url: str) -> dict:
     }
 
 
+_pending_runs: dict[str, int] = {}
+
+
 def _consume_run(settings: Setting) -> None:
+    """Reserve one Apify run for today.
+
+    The counter is kept in memory and flushed by flush_apify_usage() after the
+    search run releases SQLite's write lock (see geo._pending for why).
+    """
     cap = max(0, int(settings.apify_max_runs_per_day or 48))
     day = now_local().date().isoformat()
     with session_scope() as session:
         row = session.exec(select(ApifyUsage).where(ApifyUsage.day == day)).first()
-        if row is None:
-            row = ApifyUsage(day=day, runs=0)
-            session.add(row)
-        if cap and row.runs >= cap:
-            raise SourceError("Apify daily cap reached")
-        row.runs += 1
-        session.add(row)
-        session.commit()
+        used = (row.runs if row is not None else 0) + _pending_runs.get(day, 0)
+    if cap and used >= cap:
+        raise SourceError("Apify daily cap reached")
+    _pending_runs[day] = _pending_runs.get(day, 0) + 1
+
+
+def flush_apify_usage() -> None:
+    """Persist reserved Apify runs. Never raises."""
+    if not _pending_runs:
+        return
+    pending = dict(_pending_runs)
+    try:
+        with session_scope() as session:
+            for day, count in pending.items():
+                row = session.exec(select(ApifyUsage).where(ApifyUsage.day == day)).first()
+                if row is None:
+                    row = ApifyUsage(day=day, runs=0)
+                row.runs = (row.runs or 0) + count
+                session.add(row)
+    except Exception:
+        log.warning("Could not persist Apify usage", exc_info=True)
+        return
+    # Drop only what was written; a concurrent run may have reserved more.
+    for day, count in pending.items():
+        remaining = _pending_runs.get(day, 0) - count
+        if remaining > 0:
+            _pending_runs[day] = remaining
+        else:
+            _pending_runs.pop(day, None)
 
 
 async def fetch_dataset(settings: Setting, search_url: str) -> list[dict]:
