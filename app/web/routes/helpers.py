@@ -7,7 +7,6 @@ from typing import Any
 from sqlmodel import Session, select
 
 from app.db.models import Evaluation, Search
-from app.sources.base import SearchQuery
 
 
 def latest_evaluations(session: Session, listing_ids: list[int]) -> dict[int, Evaluation]:
@@ -23,21 +22,6 @@ def latest_evaluations(session: Session, listing_ids: list[int]) -> dict[int, Ev
         if row.listing_id not in out:
             out[row.listing_id] = row
     return out
-
-
-def search_query_from(search: Search) -> SearchQuery:
-    return SearchQuery(
-        query=search.query,
-        min_price=search.min_price,
-        max_price=search.max_price,
-        plz=search.plz,
-        radius_km=search.radius_km,
-        condition=search.condition,
-        shipping_ok=search.shipping_ok,
-        pickup_ok=search.pickup_ok,
-        include_keywords=search.include_list,
-        exclude_keywords=search.exclude_list,
-    )
 
 
 def app_url(path: str) -> str:

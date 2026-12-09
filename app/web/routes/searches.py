@@ -137,3 +137,13 @@ def _reschedule() -> None:
             runtime.scheduler.sync_searches()
         except Exception:
             log.exception("Could not reschedule searches")
+
+
+@router.post("/{search_id}/run")
+async def run_search_now(search_id: int, request: Request, session: Session = Depends(get_session)):
+    """Dry run: fetches and evaluates, but persists nothing and sends nothing."""
+    from app.pipeline.runner import run_search
+
+    _get(session, search_id)
+    result = await run_search(search_id, notify=False, trigger="manual")
+    return render(request, "partials/run_result.html", {"result": result})

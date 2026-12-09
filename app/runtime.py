@@ -24,6 +24,7 @@ class Runtime:
         self.scheduler = None
         self.http = None
         self.started = False
+        self.run_locks: dict[int, Any] = {}
 
     # -- settings ---------------------------------------------------------
     @property

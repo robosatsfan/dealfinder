@@ -1,0 +1,28 @@
+<div class="toast {{ 'error' if (result.errors and not result.items) else 'success' }}" style="margin-top:.75rem">
+  <strong>Dry run · {{ result.search_name }}</strong>
+  <span class="small muted">({{ result.duration_ms }} ms, nothing saved, no alerts sent)</span>
+  <div class="small" style="margin-top:.3rem">{{ result.summary_line() }}</div>
+  {% if result.errors %}<div class="small" style="margin-top:.3rem">⚠ {{ result.errors|join("; ") }}</div>{% endif %}
+</div>
+
+{% if result.items %}
+<div style="max-height:24rem;overflow:auto;border:1px solid var(--pico-muted-border-color);border-radius:8px">
+<table class="compact" style="margin:0">
+  <thead><tr><th>Title</th><th>Price</th><th>Scam</th><th>Would notify</th><th>Reason</th></tr></thead>
+  <tbody>
+  {% for item in result.items %}
+    <tr>
+      <td><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title[:70] }}</a>
+        <div class="small muted">{{ item.source }}{% if item.location %} · {{ item.location }}{% endif %}</div></td>
+      <td class="price">{{ item.price|money }}</td>
+      <td><span class="chip {{ 'err' if item.scam >= 70 else 'warn' if item.scam >= 40 else '' }}">{{ item.scam }}</span></td>
+      <td>{{ '✅' if item.notify else '—' }}</td>
+      <td class="small">{{ item.reason }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif not result.errors %}
+<p class="small muted" style="margin-top:.5rem">No new listings. Everything here was already seen or filtered early.</p>
+{% endif %}

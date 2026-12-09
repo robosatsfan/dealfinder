@@ -64,7 +64,7 @@ def _relative(price: float | None, reference: float | None) -> str | None:
     pct = (price - reference) / reference * 100
     if pct > -1:
         return None
-    return f"{pct:.0f} % vs. reference {format_money(reference)}"
+    return f"−{abs(pct):.0f} % vs. reference {format_money(reference)}"
 
 
 def alert_kind(listing: Listing) -> str:
@@ -199,6 +199,11 @@ class TelegramService:
         await self._launch(setting.telegram_token, setting.telegram_chat_id)
 
     async def _launch(self, token: str, chat_id: str) -> None:
+        from app.config import get_settings
+
+        if not get_settings().background_tasks:
+            # Tests and CLI runs must not talk to Telegram.
+            return
         async with self._lock:
             if self.application is not None:
                 return

@@ -45,6 +45,39 @@ Run the tests:
 pytest -q
 ```
 
+## First usable version: try it with your Telegram bot
+
+1. Start the app (see above) and open <http://127.0.0.1:8000>.
+2. Create a bot: message [@BotFather](https://t.me/BotFather), send `/newbot`,
+   keep the token (`123456:ABC…`).
+3. Find your chat ID: send any message to your new bot, then open
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` and read
+   `"chat":{"id":…}` (or message [@userinfobot](https://t.me/userinfobot)).
+4. In **Settings → Telegram** paste the token and chat ID, tick
+   *Enable Telegram alerts*, **Save settings**, then press
+   **Send test message**. A message should arrive within a second.
+5. In **Searches → New search** create one, e.g.
+   - query `rtx 4070`, max price `450`, interval `15`, mode `price_limit`
+   - sources: *Kleinanzeigen.de*
+   - exclude keywords `defekt, mining, suche`
+6. Press **▶︎ Run** on the search row. This is a dry run: it fetches, scores
+   and shows what *would* be sent, without saving listings or alerting.
+7. Enable the search. The scheduler runs it within ~90 seconds, then every
+   `interval` minutes (minimum 5, plus jitter).
+
+Alerts have buttons: **✅ Interested**, **🙈 Ignore**, **🚩 Scam** (also blocks
+the seller), **⏸ Pause search**, **🔕 1h / 8h / 24h**. Bot commands:
+`/status`, `/mute 8h`, `/unmute`, `/pause`, `/resume`. Quiet hours and
+drop-vs-digest behaviour live in **Settings → Notifications**.
+
+What a first run can and cannot do without an AI key: it fetches Kleinanzeigen
+search pages, fetches at most 12 detail pages per run (cheapest candidates
+first), applies keyword/price/condition filters, scores scam heuristics, and
+notifies on the price gate. The rolling median price reference only starts
+working after a few listings of the same product have been seen. AI scoring,
+Geizhals references, eBay, mydealz and the shop watcher come in later
+milestones.
+
 ## Configuration
 
 Only bootstrap settings (data dir, port, log level) come from the environment.

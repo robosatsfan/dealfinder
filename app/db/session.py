@@ -7,7 +7,7 @@ are enforced (SQLite has them off by default).
 from __future__ import annotations
 
 import logging
-import shutil
+import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -86,7 +86,7 @@ def backup_db(target: Path | None = None) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     src = get_engine().raw_connection()
     try:
-        dst = __import__("sqlite3").connect(target)
+        dst = sqlite3.connect(target)
         try:
             with dst:
                 src.backup(dst)

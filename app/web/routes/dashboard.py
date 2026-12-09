@@ -18,7 +18,7 @@ router = APIRouter()
 
 
 @router.get("/")
-def dashboard(request: Request, session: Session = Depends(get_session)):
+def dashboard(request: Request, session: Session = Depends(get_session), msg: str = ""):
     since = datetime.now(timezone.utc) - timedelta(hours=24)
 
     searches = session.exec(select(Search).order_by(Search.name)).all()
@@ -34,7 +34,6 @@ def dashboard(request: Request, session: Session = Depends(get_session)):
     total_listings = session.exec(select(func.count()).select_from(Listing)).one()
 
     day = now_local().strftime("%Y-%m-%d")
-    usage = session.get(AiUsage, 1)
     usage = session.exec(select(AiUsage).where(AiUsage.day == day)).first()
     ai_calls = usage.calls if usage else 0
     ai_cost = usage.cost if usage else 0.0
@@ -70,5 +69,6 @@ def dashboard(request: Request, session: Session = Depends(get_session)):
             "evals": evals,
             "errors": errors,
             "home": True,
+            "message": msg or None,
         },
     )
