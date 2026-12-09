@@ -7,10 +7,10 @@ contains no secrets.
 
 | Repo | URL | Version |
 |---|---|---|
-| App | https://github.com/robosatsfan/dealfinder | tag `v0.1.6` |
-| YunoHost package | https://github.com/robosatsfan/dealfinder_ynh | `0.1.5~ynh1` |
+| App | https://github.com/robosatsfan/dealfinder | tag `v0.1.7` |
+| YunoHost package | https://github.com/robosatsfan/dealfinder_ynh | `0.1.7~ynh1` |
 
-- 164 tests pass (`pytest -q`).
+- 168 tests pass (`pytest -q`).
 - The package pins the app's GitHub tag tarball + SHA-256; upgrading the app
   means a new tag, then bumping `manifest.toml` in the package.
 - The app repo `main` may contain commits after the pinned tag (e.g. this file);
@@ -68,6 +68,10 @@ Deployment paths on the Pi:
   photo and text options separately (`LinkPreviewOptions` instead of the
   deprecated `disable_web_page_preview`); a photo failure falls back to text and
   a throwing send leaves the listing as `new` instead of `notified`.
+- `v0.1.7`: ship the bundled GeoNames PLZ extract in the release tarball (the
+  old `data/` ignore rule also matched `app/data/`, so v0.1.6 could not resolve
+  any postal code) and queue Facebook geo/Apify cache writes until after the run
+  instead of writing through a second SQLite connection ("database is locked").
 
 ## Known issues / deliberate choices
 

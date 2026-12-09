@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import __version__
 from app.config import configure_logging, get_settings
 from app.db.session import init_db
 from app.runtime import runtime
@@ -81,7 +82,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="DealFinder",
-        version="0.1.5",
+        version=__version__,
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,

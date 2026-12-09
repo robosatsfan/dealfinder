@@ -211,6 +211,23 @@ def test_lookup_plz():
     assert mainaschaff.place == "Mainaschaff"
 
 
+def test_plz_data_is_tracked_in_git():
+    """The PLZ extract must be committed, not just present in the working tree."""
+    root = Path(__file__).resolve().parent.parent
+    if not (root / ".git").exists():
+        pytest.skip("not a git checkout")
+
+    import subprocess
+
+    result = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "app/data/plz_de.csv.gz"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, "app/data/plz_de.csv.gz is not tracked by git"
+
+
 def test_nearest_city_page_and_50km_cutoff():
     near = _CityCandidate("near", 52.52, 13.40, "Berlin", "Stadt")
     far = _CityCandidate("far", 48.13, 11.57, "München", "Stadt")

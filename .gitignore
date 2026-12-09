@@ -9,7 +9,7 @@ dist/
 venv/
 
 # App data: SQLite DB, logs, backups. Never commit.
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
