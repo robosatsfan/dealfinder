@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from app.db.models import Search
-from app.pipeline.normalize import fold, keyword_present, searchable_text
+from app.pipeline.normalize import fold, keyword_present, listing_matches_query, searchable_text
 from app.sources.base import Listing
 
 WANTED_RE = re.compile(r"^(suche|gesucht|gesuche|wtb|looking for)\b")
@@ -43,6 +43,14 @@ def hard_filter(
     if search.include_list:
         if not keyword_present(text, search.include_list):
             return "missing required keyword"
+
+    if (
+        listing.source == "facebook"
+        and search.query
+        and "://" not in search.query
+        and not listing_matches_query(listing.title, search.query)
+    ):
+        return f"not matching “{search.query}”"
 
     if search.max_price is not None:
         if listing.price is None:

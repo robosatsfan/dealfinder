@@ -130,6 +130,58 @@ def matches_product(title: str, query: str) -> bool:
     return True
 
 
+def listing_matches_query(title: str | None, query: str | None) -> bool:
+    """Does a listing title plausibly match the searched product?
+
+    Facebook's Marketplace search is fuzzy (``exact=false``), so an "RTX 3090"
+    search returns RTX 4060/5060/5080 machines too. This is the local relevance
+    gate for those results: every model number from the query must appear in
+    the title, and plain words must mostly appear. Stronger variants pass
+    ("3090" accepts "3090 Ti"), but a searched "Ti"/"Super" must be present.
+    """
+    title_tokens = tokens(title)
+    query_tokens = [t for t in tokens(query) if len(t) > 1 and t not in NOISE]
+    if not title_tokens or not query_tokens:
+        return True
+
+    models = [t for t in query_tokens if _has_digit(t)]
+    for model in models:
+        position = None
+        for index, token in enumerate(title_tokens):
+            if re.search(rf"(?<!\d){re.escape(model)}(?!\d)", token):
+                position = index
+                break
+        if position is None:
+            return False
+
+        matched = title_tokens[position]
+        title_modifiers: list[str] = []
+        suffix = matched[matched.find(model) + len(model):] if model in matched else ""
+        if suffix in MODEL_MODIFIERS:
+            title_modifiers.append(suffix)
+        title_modifiers.extend(
+            token for token in title_tokens[position + 1:position + 3]
+            if token in MODEL_MODIFIERS
+        )
+        query_index = query_tokens.index(model)
+        query_modifiers = [
+            token for token in query_tokens[query_index + 1:query_index + 3]
+            if token in MODEL_MODIFIERS
+        ]
+        if set(query_modifiers) - set(title_modifiers):
+            return False
+
+    words = [t for t in query_tokens if not _has_digit(t)]
+    if words:
+        hits = sum(
+            1 for word in words
+            if any(re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", token) for token in title_tokens)
+        )
+        if hits < max(1, len(words) // 2):
+            return False
+    return True
+
+
 def keyword_present(text: str, keywords: list[str]) -> str | None:
     """Return the first keyword found in already-folded text."""
     for keyword in keywords:

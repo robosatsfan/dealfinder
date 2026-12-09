@@ -171,6 +171,26 @@ async def test_blocked_seller_filtered_before_details(session, search_row, monke
     assert fake.details_calls == 0
 
 
+async def test_facebook_query_mismatch_is_filtered_before_details(session, search_row, monkeypatch):
+    search_row.sources = ["facebook"]
+    search_row.query = "RTX 3090"
+    session.add(search_row)
+    session.commit()
+
+    fake = FakeSource(
+        [raw_listing("fb1", 1200.0, source="facebook", title="PNY GeForce RTX 5080 OC")]
+    )
+    _patch_source(monkeypatch, fake)
+
+    result = await run_search(search_row.id, notify=True, trigger="test")
+    assert result.new == 1
+    assert result.matched == 0
+    assert fake.details_calls == 0
+    row = session.exec(select(ListingRow)).one()
+    assert row.status == "filtered"
+    assert "not matching" in (row.reason or "")
+
+
 async def test_source_error_is_recorded(session, search_row, monkeypatch):
     class BrokenSource(Source):
         name = "kleinanzeigen"

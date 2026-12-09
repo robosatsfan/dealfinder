@@ -76,3 +76,41 @@ def test_wanted_ads_are_filtered():
         make_listing(title="RTX 4070 Super", description="Ich verkaufe meine Karte."),
         make_search(),
     ) is None
+
+
+def test_facebook_relevance_filter_drops_other_models():
+    search = make_search(query="RTX 3090")
+    titles = [
+        "Gaming-PC – RTX 5060 | Ryzen 7 5700X | 16 GB RAM | 1 TB NVMe SSD",
+        "GAMING PC MIT I9-11900k UND RTX 3080",
+        "PC Gaming Komplett-Set mit RTX 5060, 240Hz Monitor & Logitech Peripheri",
+        "Gaming PC Intel Octa Core i9-9900 8x 3,1GHz 32GB Ram RTX 4060",
+        "PNY GeForce RTX 5080 OC",
+    ]
+    for title in titles:
+        reason = hard_filter(make_listing(source="facebook", title=title, price=1200), search)
+        assert reason and "not matching" in reason, title
+
+
+def test_facebook_relevance_filter_keeps_matching_titles():
+    search = make_search(query="RTX 3090")
+    titles = [
+        "Gaming PC mit RTX 3090",
+        "ASUS TUF RTX 3090 24GB",
+        "RTX 3090 Ti",
+        "rtx3090",
+    ]
+    for title in titles:
+        assert hard_filter(make_listing(source="facebook", title=title, price=1200), search) is None, title
+
+
+def test_facebook_relevance_requires_searched_variant():
+    search = make_search(query="RTX 3090 Ti")
+    assert hard_filter(make_listing(source="facebook", title="RTX 3090 24GB"), search)
+    assert hard_filter(make_listing(source="facebook", title="RTX 3090 Ti 24GB"), search) is None
+
+
+def test_relevance_filter_is_facebook_only():
+    search = make_search(query="RTX 3090")
+    listing = make_listing(source="kleinanzeigen", title="PNY GeForce RTX 5080 OC", price=1200)
+    assert hard_filter(listing, search) is None
