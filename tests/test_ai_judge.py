@@ -201,3 +201,26 @@ def test_persist_side_effects_writes_usage_and_cache(session):
     session.expire_all()
     usage = session.exec(select(AiUsage)).one()
     assert usage.calls == 4
+
+
+def test_client_sends_opencode_headers(monkeypatch):
+    from app.pipeline import ai_judge
+
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr("openai.AsyncOpenAI", FakeClient)
+    setting = SimpleNamespace(
+        ai_api_key="oc_sk_test",
+        ai_base_url="https://opencode.ai/inference/go/openai/v1",
+        ai_model="deepseek-v4.1-flash",
+    )
+
+    ai_judge._client(setting)
+    headers = captured["default_headers"]
+    assert headers["x-opencode-session"] == "ses_dealfinder"
+    assert headers["User-Agent"].startswith("DealFinder/")
+    assert captured["base_url"].endswith("/openai/v1")

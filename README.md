@@ -104,6 +104,28 @@ reference prices and the rule findings, and must answer strict JSON:
  "reasoning": "Guter Preis für eine Karte mit Rechnung."}
 ```
 
+### OpenCode Go / Console
+
+Settings → AI judge:
+
+| Field | Value |
+|---|---|
+| Base URL | `https://opencode.ai/inference/go/openai/v1` |
+| API key | `oc_sk_…` from **Console → Account → Personal API keys** (workspace with Go) |
+| Model | the ID from the [Go model list](https://opencode.ai/console/go#models), **without** the `opencode-go/` prefix, e.g. `deepseek-v4.1-flash`, `glm-5.3-flash`, `minimax-m3.1-flash` |
+| Input price | e.g. `0.15` (USD / 1M tokens) |
+| Output price | e.g. `0.60` |
+
+The client identifies itself as `DealFinder/<version>` and sends a stable
+`x-opencode-session` header, which Go asks clients for. Press **Test AI
+connection**.
+
+Go is intended for coding-agent traffic; a marketplace classifier is not that,
+so it may be rate-limited. If you hit that, use the Console pay-as-you-go
+endpoint (`https://opencode.ai/inference/openai/v1` with credits) or another
+OpenAI-compatible provider. Do not paste the `opencode-go/` provider prefix into
+the model field — the API expects the bare model ID.
+
 Guard rails:
 
 - **Budget** — a daily call cap and optional USD budget. Enter your provider's

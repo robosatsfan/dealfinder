@@ -54,12 +54,12 @@
         <input name="ai_output_usd_per_mtok" type="number" step="0.001" min="0" value="{{ row.ai_output_usd_per_mtok }}">
       </label>
     </div>
-    <label>Base URL <small class="muted">(OpenAI-compatible, e.g. https://api.openai.com/v1)</small>
+    <label>Base URL <small class="muted">(OpenAI-compatible, e.g. https://api.openai.com/v1 — OpenCode Go: https://opencode.ai/inference/go/openai/v1)</small>
       <input name="ai_base_url" value="{{ row.ai_base_url }}" placeholder="https://…/v1">
     </label>
     <div class="form-grid">
       <label>Model
-        <input name="ai_model" value="{{ row.ai_model }}" placeholder="gpt-4o-mini">
+        <input name="ai_model" value="{{ row.ai_model }}" placeholder="gpt-4o-mini / deepseek-v4.1-flash">
       </label>
       <label>API key
         <input type="password" name="ai_api_key" value="" autocomplete="off"

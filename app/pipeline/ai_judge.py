@@ -180,10 +180,30 @@ def parse_verdict(content: str) -> AiVerdict | None:
 # OpenAI-compatible call
 # --------------------------------------------------------------------------
 
+def _default_headers() -> dict[str, str]:
+    """Identify the client and provide a stable session.
+
+    OpenCode Go asks API clients for their own user agent and an
+    `x-opencode-session` header so requests route consistently and prompt
+    caching works. Other OpenAI-compatible providers ignore both.
+    """
+    from app import __version__
+
+    return {
+        "User-Agent": f"DealFinder/{__version__}",
+        "x-opencode-session": "ses_dealfinder",
+    }
+
+
 def _client(setting: Setting):
     from openai import AsyncOpenAI
 
-    kwargs = {"api_key": setting.ai_api_key, "timeout": 30, "max_retries": 1}
+    kwargs = {
+        "api_key": setting.ai_api_key,
+        "timeout": 30,
+        "max_retries": 1,
+        "default_headers": _default_headers(),
+    }
     if setting.ai_base_url:
         kwargs["base_url"] = setting.ai_base_url
     return AsyncOpenAI(**kwargs)
