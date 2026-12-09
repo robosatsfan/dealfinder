@@ -1,0 +1,119 @@
+# DealFinder — handoff
+
+Status as of 2026-12-09. This file is for resuming work in a fresh session; it
+contains no secrets.
+
+## Repositories and versions
+
+| Repo | URL | Version |
+|---|---|---|
+| App | https://github.com/robosatsfan/dealfinder | tag `v0.1.4` |
+| YunoHost package | https://github.com/robosatsfan/dealfinder_ynh | `0.1.4~ynh1` |
+
+- 123 tests pass (`pytest -q`).
+- The package pins the app's GitHub tag tarball + SHA-256; upgrading the app
+  means a new tag, then bumping `manifest.toml` in the package.
+- The app repo `main` may contain commits after the pinned tag (e.g. this file);
+  only tags matter for the package.
+
+## What it is
+
+One Python process on a Raspberry Pi 4 behind YunoHost SSO: FastAPI + Jinja2 +
+HTMX + Pico.css, APScheduler, python-telegram-bot v21, SQLite. It hunts deals on
+Kleinanzeigen, eBay, mydealz and shop product URLs, scores scam risk with
+weighted rules plus an optional OpenAI-compatible LLM, and alerts via Telegram.
+
+Deployment paths on the Pi:
+
+- install dir: `/var/www/dealfinder` (venv in `venv/`)
+- data dir: `/home/yunohost.app/dealfinder` (SQLite `dealfinder.db`, logs)
+- service: `dealfinder` (systemd, hardened, `MemoryMax=300M`)
+- logs: `/var/log/dealfinder/dealfinder.log`, `journalctl -u dealfinder`
+
+## Current configuration (last known)
+
+- **AI judge:** Google Gemini free tier. Base URL
+  `https://generativelanguage.googleapis.com/v1beta/openai/`, model
+  `gemini-3.8-flash`, prices 0/0, 100 calls/day. Test passed (“answered, 24
+  tokens”). A 503 from Google is transient; the pipeline falls back to
+  price + rules.
+- **Telegram:** not configured as of the last screenshot. Needs bot token +
+  chat ID in Settings, then “Send test message”.
+- **Sources:** Kleinanzeigen is the main live source. eBay needs App ID/Cert ID
+  in Settings. mydealz uses its public RSS feed. Shop mode expects product URLs
+  in the search query. Geizhals is unreachable (Cloudflare) and intentionally
+  not scraped.
+- **Reference price chain:** eBay Browse API → Amazon search → rolling medians.
+- **Mode `both`:** price limit **and** AI deal score must pass.
+
+## Fixes already shipped
+
+- `v0.1.3`: Alembic migrations work when installed in site-packages (the first
+  Pi install failed with `KeyError: 'formatters'`), plus SPDX license metadata.
+- `dealfinder_ynh 0.1.3~ynh2`: nginx passes the `/dealfinder` prefix upstream;
+  previously `/static/*` 404'd and the UI was unstyled.
+- `v0.1.4`: AI client sends `User-Agent: DealFinder/<version>` and
+  `x-opencode-session`, required by OpenCode Go.
+
+## Known issues / deliberate choices
+
+- The YunoHost package is **not in the app catalog**; install by URL. The
+  package linter passes everything except catalog membership.
+- Only installation was verified on the real Pi. Upgrade, backup and restore
+  were simulated on x86; a real backup/restore test on the Pi is still open.
+- No automatic retry/backoff for AI 429/5xx (graceful fallback only). An
+  optional `0.1.5` could add retries and a configurable timeout.
+- Free AI tiers may use prompts to improve their products; listings contain
+  seller names/locations.
+- Geizhals/idealo are behind Cloudflare. The user chose manual checks instead
+  of bypassing; do not add screenshot/OCR circumvention.
+- Not in the YunoHost catalog, no CI workflows configured.
+
+## Common commands
+
+```bash
+# upgrade the app package (rebuilds venv)
+sudo yunohost app upgrade dealfinder -u https://github.com/robosatsfan/dealfinder_ynh
+
+# installed version / settings
+sudo yunohost app info dealfinder
+sudo yunohost app setting dealfinder --list
+
+# logs
+sudo journalctl -u dealfinder -f
+sudo tail -f /var/log/dealfinder/dealfinder.log
+
+# backup / restore
+sudo yunohost backup create --apps dealfinder
+sudo yunohost backup restore <archive> --apps dealfinder
+
+# local development
+cd /home/ustafa/projects/dealfinder
+. .venv/bin/activate
+python -m app          # http://127.0.0.1:8000
+pytest -q
+```
+
+## Code map
+
+- `app/sources/` — kleinazeigen.py, ebay.py, mydealz.py, shop_generic.py,
+  amazon.py (reference only), http.py (polite client), parsing.py
+- `app/pipeline/` — runner.py (fetch→filter→details→score→decide→notify),
+  filters.py, normalize.py, scam_rules.py, reference_price.py, ai_judge.py,
+  decide.py, tuning.py
+- `app/notify/` — telegram.py, commands.py, digest.py
+- `app/web/` — routes, Jinja templates, vendored Pico.css + HTMX, charts.py
+- `app/db/` — SQLModel models, Alembic migrations, session/engine
+- `tests/` — fixture-based parser tests, pipeline/scam/decision/AI/reference
+  tests, web smoke tests
+
+## Suggested next steps
+
+1. Configure Telegram, send a test message, create a real search, dry-run it,
+   then enable.
+2. Let it run for a few days; use ✅/🚩 feedback so the Tuning page can suggest
+   weight changes.
+3. Add eBay API keys (free at developer.ebay.com) to improve the reference
+   price and enable the eBay source.
+4. Test a real backup/restore on the Pi.
+5. Optional: automatic AI retry/backoff and configurable timeout (0.1.5).
