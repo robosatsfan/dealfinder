@@ -20,7 +20,9 @@ from sqlalchemy import text  # noqa: E402
 from app.db.models import (  # noqa: E402
     AiCache,
     AiUsage,
+    ApifyUsage,
     Evaluation,
+    GeoCache,
     Listing,
     LogEntry,
     PendingAlert,
@@ -47,6 +49,8 @@ def clean_db(_database):
         PendingAlert,
         AiCache,
         ReferenceCache,
+        GeoCache,
+        ApifyUsage,
         Evaluation,
         PriceHistory,
         Listing,

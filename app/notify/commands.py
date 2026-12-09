@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
-from telegram import InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardMarkup, LinkPreviewOptions, Update
 from telegram.ext import ContextTypes
 
 from sqlmodel import select
@@ -59,7 +59,11 @@ async def cmd_help(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
     if not _authorized(update):
         return await _deny(update)
     if update.effective_message:
-        await update.effective_message.reply_text(HELP, parse_mode="HTML", disable_web_page_preview=True)
+        await update.effective_message.reply_text(
+            HELP,
+            parse_mode="HTML",
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
+        )
 
 
 async def cmd_status(update: Update, _context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -232,7 +236,7 @@ def _flag_seller(listing_id: int) -> str:
             session.add(evaluation)
 
         seller_id = str((listing.seller or {}).get("id") or "")
-        if not seller_id or listing.source not in ("kleinanzeigen", "ebay"):
+        if not seller_id or listing.source not in ("kleinanzeigen", "ebay", "facebook"):
             return "No seller id to block."
         existing = session.exec(
             select(SellerFlag).where(

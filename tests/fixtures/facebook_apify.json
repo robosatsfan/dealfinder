@@ -1,0 +1,106 @@
+[
+  {
+    "facebookUrl": "https://www.facebook.com/marketplace/111175118906315/search/?query=iphone",
+    "listingUrl": "https://www.facebook.com/marketplace/item/900000000000101",
+    "id": "900000000000101",
+    "primary_listing_photo": {
+      "image": {
+        "uri": "https://scontent.example/fb/apify1.jpg"
+      }
+    },
+    "listing_price": {
+      "formatted_amount": "310 €",
+      "amount": "310.00",
+      "currency": "EUR"
+    },
+    "location": {
+      "reverse_geocode": {
+        "city": "Berlin",
+        "state": "BE"
+      }
+    },
+    "is_hidden": false,
+    "is_live": true,
+    "is_pending": false,
+    "is_sold": false,
+    "marketplace_listing_title": "iPhone 14 Pro 256 GB",
+    "delivery_types": [
+      "IN_PERSON"
+    ],
+    "marketplace_listing_seller": {
+      "name": "Apify Seller One",
+      "id": "pfbid_apify_seller_one",
+      "join_time": 1600000000,
+      "marketplace_ratings_stats_by_role_v2": {
+        "seller_ratings_are_private": false,
+        "seller_stats": {
+          "five_star_ratings_average": 5.0,
+          "five_star_total_rating_count_by_role": 5
+        }
+      }
+    },
+    "description": "Sehr gepflegtes Gerät mit Rechnung.",
+    "creation_time": 1796735100
+  },
+  {
+    "listingUrl": "https://www.facebook.com/marketplace/item/900000000000102",
+    "id": "900000000000102",
+    "primary_listing_photo": {
+      "image": {
+        "uri": "https://scontent.example/fb/apify2.jpg"
+      }
+    },
+    "listing_price": {
+      "formatted_amount": "240 €",
+      "amount": "240.00",
+      "currency": "EUR"
+    },
+    "location": {
+      "reverse_geocode": {
+        "city": "Potsdam",
+        "state": "BB"
+      }
+    },
+    "is_hidden": false,
+    "is_live": true,
+    "is_pending": false,
+    "is_sold": false,
+    "marketplace_listing_title": "iPhone 13 128 GB",
+    "delivery_types": [
+      "SHIPPING"
+    ],
+    "is_shipping_offered": true,
+    "marketplace_listing_seller": {
+      "name": "Apify Seller Two",
+      "id": "pfbid_apify_seller_two"
+    },
+    "listing_photos": [
+      {
+        "image": {
+          "uri": "https://scontent.example/fb/apify2.jpg"
+        }
+      },
+      {
+        "image": {
+          "uri": "https://scontent.example/fb/apify3.jpg"
+        }
+      }
+    ],
+    "creation_time": 1796735101
+  },
+  {
+    "listingUrl": "https://www.facebook.com/marketplace/item/900000000000103",
+    "id": "900000000000103",
+    "marketplace_listing_title": "Sold iPhone",
+    "listing_price": {
+      "amount": "100.00",
+      "currency": "EUR"
+    },
+    "is_sold": true,
+    "location": {
+      "reverse_geocode": {
+        "city": "Berlin"
+      }
+    }
+  }
+]

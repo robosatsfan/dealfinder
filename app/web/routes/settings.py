@@ -77,6 +77,22 @@ async def save_settings(request: Request, session: Session = Depends(get_session
     if cert and not cert.startswith("•"):
         row.ebay_cert_id = cert
 
+    row.fb_default_plz = _str(form, "fb_default_plz")
+    fb_mode = _str(form, "fb_mode") or "auto"
+    row.fb_mode = fb_mode if fb_mode in ("auto", "http", "apify") else "auto"
+    apify_token = _str(form, "apify_token")
+    if apify_token and not apify_token.startswith("•"):
+        row.apify_token = apify_token
+    row.apify_actor = _str(form, "apify_actor") or "apify/facebook-marketplace-scraper"
+    try:
+        row.apify_max_items_per_run = max(1, min(100, int(_str(form, "apify_max_items_per_run") or 24)))
+    except ValueError:
+        pass
+    try:
+        row.apify_max_runs_per_day = max(0, int(_str(form, "apify_max_runs_per_day") or 48))
+    except ValueError:
+        pass
+
     row.notify_enabled = form.get("notify_enabled") == "on"
     row.paused = form.get("paused") == "on"
     row.quiet_start = _str(form, "quiet_start") or None

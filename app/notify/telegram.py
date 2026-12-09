@@ -17,6 +17,7 @@ from telegram import (
     BotCommand,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    LinkPreviewOptions,
     Update,
 )
 from telegram.constants import ParseMode
@@ -102,6 +103,8 @@ def build_alert(
         price_line += " · eBay"
     elif listing.source == "mydealz":
         price_line += " · mydealz"
+    elif listing.source == "facebook":
+        price_line += " · Facebook"
     elif listing.source:
         price_line += f" · {_esc(listing.source)}"
     lines.append(price_line)
@@ -279,7 +282,6 @@ class TelegramService:
         kwargs = dict(
             chat_id=target,
             parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
             reply_markup=keyboard,
         )
         try:
@@ -287,11 +289,15 @@ class TelegramService:
                 try:
                     await app.bot.send_photo(photo=photo_url, caption=text[:1024], **kwargs)
                     return True
-                except TelegramError as exc:
+                except Exception as exc:
                     log.info("send_photo failed (%s); falling back to text", exc)
             if len(text) > 4000:
                 text = text[:3990] + "…"
-            await app.bot.send_message(text=text, **kwargs)
+            await app.bot.send_message(
+                text=text,
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+                **kwargs,
+            )
             return True
         except TelegramError as exc:
             log.warning("Telegram send failed: %s", exc)
@@ -305,7 +311,11 @@ class TelegramService:
         photo: bool = True,
     ) -> bool:
         text, keyboard = build_alert(listing, evaluation, search)
-        image = listing.image_url if photo and listing.source in ("kleinanzeigen", "ebay") else None
+        image = (
+            listing.image_url
+            if photo and listing.source in ("kleinanzeigen", "ebay", "facebook")
+            else None
+        )
         return await self.send(text, keyboard, photo_url=image)
 
     async def send_test(self) -> tuple[bool, str]:

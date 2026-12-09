@@ -212,6 +212,17 @@ class Setting(SQLModel, table=True):
     ebay_app_id: str = Field(default="")
     ebay_cert_id: str = Field(default="")
 
+    # Facebook Marketplace (logged-out HTTP, optional Apify fallback)
+    fb_default_plz: str = Field(default="")
+    fb_mode: str = Field(default="auto")  # auto | http | apify
+    apify_token: str = Field(default="")
+    apify_actor: str = Field(default="apify/facebook-marketplace-scraper")
+    apify_max_items_per_run: int = Field(default=24)
+    apify_max_runs_per_day: int = Field(default=48)
+    # Salt for pseudonymising seller IDs (Facebook has no public seller handle
+    # that we may keep verbatim). Generated on first use.
+    seller_hash_salt: str = Field(default="")
+
     # Notifications
     notify_enabled: bool = Field(default=True)
     paused: bool = Field(default=False)
@@ -232,6 +243,9 @@ class Setting(SQLModel, table=True):
 
     def masked_ai_key(self) -> str:
         return mask_secret(self.ai_api_key)
+
+    def masked_apify_token(self) -> str:
+        return mask_secret(self.apify_token)
 
 
 def mask_secret(value: str | None) -> str:
@@ -314,6 +328,30 @@ class ReferenceCache(SQLModel, table=True):
     url: str = Field(default="", sa_column=_text_column())
     samples: int = Field(default=0)
     fetched_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class GeoCache(SQLModel, table=True):
+    """PLZ -> Facebook Marketplace city page, refreshed every 90 days."""
+
+    __tablename__ = "geo_cache"
+
+    key: str = Field(primary_key=True)  # e.g. "fb-city:10115"
+    page_id: str = Field(default="")
+    lat: float = Field(default=0.0)
+    lng: float = Field(default=0.0)
+    label: str = Field(default="")
+    fetched_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class ApifyUsage(SQLModel, table=True):
+    """One row per local day; guards the optional paid fallback."""
+
+    __tablename__ = "apify_usage"
+    __table_args__ = (UniqueConstraint("day", name="uq_apify_usage_day"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: str = Field(index=True)  # YYYY-MM-DD, local date
+    runs: int = Field(default=0)
 
 
 DEFAULT_SCAM_WEIGHTS: dict[str, int] = {

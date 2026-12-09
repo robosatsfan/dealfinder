@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
+import secrets
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -48,6 +50,25 @@ def human_ago(value: datetime | None) -> str:
     if seconds < 36 * 3600:
         return f"{seconds // 3600} h ago"
     return f"{seconds // 86400} d ago"
+
+
+def hash_seller_id(source: str, raw_id: str | None) -> str | None:
+    """Pseudonymise an external seller id with an install-specific salt.
+
+    Facebook seller ids are not public handles we may store verbatim; the hash
+    is enough to block a seller and to spot the same seller across listings.
+    """
+    raw_id = (raw_id or "").strip()
+    if not raw_id:
+        return None
+    from app.runtime import runtime
+
+    salt = (runtime.settings.seller_hash_salt or "").strip()
+    if not salt:
+        salt = secrets.token_hex(32)
+        runtime.update_settings(seller_hash_salt=salt)
+    digest = hashlib.sha256(f"{source}:{raw_id}:{salt}".encode("utf-8")).hexdigest()
+    return digest
 
 
 def parse_duration(text: str) -> timedelta | None:

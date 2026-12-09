@@ -8,6 +8,7 @@ KNOWN_SOURCES: list[tuple[str, str]] = [
     ("kleinanzeigen", "Kleinanzeigen.de"),
     ("ebay", "eBay.de (API)"),
     ("mydealz", "mydealz.de"),
+    ("facebook", "Facebook Marketplace"),
     ("geizhals", "Geizhals.de"),
     ("shop", "Shop product URL"),
 ]
@@ -29,6 +30,10 @@ def get_source(source_id: str) -> Source:
         from app.sources.mydealz import MydealzSource
 
         return MydealzSource()
+    if source_id == "facebook":
+        from app.sources.facebook import FacebookSource
+
+        return FacebookSource()
     if source_id == "geizhals":
         from app.sources.geizhals import GeizhalsSource
 

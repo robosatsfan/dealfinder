@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import pytest
 from sqlmodel import select
+from telegram import Bot, LinkPreviewOptions
+from telegram.constants import ParseMode
 
 from app.db.models import Evaluation, Listing as ListingRow, PendingAlert, Search
 from app.notify.digest import flush_pending
-from app.notify.telegram import alert_kind, build_alert
+from app.notify.telegram import TelegramService, alert_kind, build_alert
 from app.pipeline.runner import RunResult, _send_or_hold
 from app.runtime import runtime
 
@@ -95,6 +99,97 @@ def test_alert_contains_price_scores_and_escapes_html(rows):
 def test_alert_kind():
     assert alert_kind(ListingRow(source="mydealz", external_id="1", url="u", title="t")) == "shop"
     assert alert_kind(ListingRow(source="kleinanzeigen", external_id="1", url="u", title="t")) == "market"
+
+
+def _service_with_bot(bot: Bot) -> TelegramService:
+    service = TelegramService()
+    service.application = SimpleNamespace(bot=bot)  # type: ignore[assignment]
+    service._chat_id = "4242"
+    return service
+
+
+async def test_send_without_photo_uses_message_link_preview_options():
+    bot = create_autospec(Bot, instance=True)
+    service = _service_with_bot(bot)
+
+    assert await service.send("hello") is True
+
+    bot.send_message.assert_awaited_once_with(
+        chat_id="4242",
+        text="hello",
+        parse_mode=ParseMode.HTML,
+        reply_markup=None,
+        link_preview_options=LinkPreviewOptions(is_disabled=True),
+    )
+    bot.send_photo.assert_not_called()
+
+
+async def test_send_with_photo_uses_photo_arguments_only():
+    bot = create_autospec(Bot, instance=True)
+    service = _service_with_bot(bot)
+
+    assert await service.send("caption", photo_url="https://img/x.jpg") is True
+
+    bot.send_photo.assert_awaited_once_with(
+        chat_id="4242",
+        photo="https://img/x.jpg",
+        caption="caption",
+        parse_mode=ParseMode.HTML,
+        reply_markup=None,
+    )
+    bot.send_message.assert_not_called()
+
+
+async def test_send_falls_back_to_text_when_photo_fails():
+    bot = create_autospec(Bot, instance=True)
+    bot.send_photo.side_effect = RuntimeError("photo rejected")
+    service = _service_with_bot(bot)
+
+    assert await service.send("caption", photo_url="https://img/x.jpg") is True
+
+    bot.send_photo.assert_awaited_once()
+    bot.send_message.assert_awaited_once_with(
+        chat_id="4242",
+        text="caption",
+        parse_mode=ParseMode.HTML,
+        reply_markup=None,
+        link_preview_options=LinkPreviewOptions(is_disabled=True),
+    )
+
+
+async def test_throwing_send_alert_leaves_listing_new(session, rows):
+    search, listing, evaluation = rows
+    runtime.update_settings(
+        telegram_enabled=True,
+        telegram_token="123:abc",
+        telegram_chat_id="42",
+        notify_enabled=True,
+        paused=False,
+        muted_until=None,
+        quiet_start=None,
+        quiet_end=None,
+    )
+
+    class ThrowingTelegram:
+        running = True
+
+        async def send_alert(self, listing, evaluation, search, photo=True):
+            raise RuntimeError("telegram exploded")
+
+    runtime.telegram = ThrowingTelegram()
+    listing.status = "new"
+    listing.reason = "price ok"
+    session.add(listing)
+    session.commit()
+
+    result = RunResult(search_id=search.id)
+    assert await _send_or_hold(session, search, listing, evaluation, result) is False
+    assert result.notified == 0
+
+    session.commit()
+    session.refresh(listing)
+    assert listing.status == "new"
+    assert "Telegram send failed" in (listing.reason or "")
 
 
 def test_quiet_hours_digest_holds_then_flushes(session, rows, monkeypatch):

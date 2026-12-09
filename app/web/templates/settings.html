@@ -108,6 +108,41 @@
   </fieldset>
 
   <fieldset>
+    <legend>Facebook Marketplace</legend>
+    <div class="form-grid">
+      <label>Default PLZ
+        <input name="fb_default_plz" value="{{ row.fb_default_plz }}" placeholder="10115" maxlength="5" inputmode="numeric">
+        <small class="muted">Used when a search has no postal code of its own.</small>
+      </label>
+      <label>Mode
+        <select name="fb_mode">
+          <option value="auto" {{ 'selected' if row.fb_mode == 'auto' else '' }}>Auto (HTTP, Apify on block)</option>
+          <option value="http" {{ 'selected' if row.fb_mode == 'http' else '' }}>Logged-out HTTP only</option>
+          <option value="apify" {{ 'selected' if row.fb_mode == 'apify' else '' }}>Apify only</option>
+        </select>
+      </label>
+      <label>Max items per Apify run
+        <input name="apify_max_items_per_run" type="number" min="1" max="100" value="{{ row.apify_max_items_per_run }}">
+      </label>
+      <label>Max Apify runs per day
+        <input name="apify_max_runs_per_day" type="number" min="0" value="{{ row.apify_max_runs_per_day }}">
+        <small class="muted">0 = no daily cap.</small>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label>Apify actor
+        <input name="apify_actor" value="{{ row.apify_actor }}" placeholder="apify/facebook-marketplace-scraper">
+      </label>
+      <label>Apify token
+        <input type="password" name="apify_token" value="" autocomplete="off"
+               placeholder="{{ row.masked_apify_token() or 'apify_api_…' }}">
+        <small class="muted">Leave blank to keep the saved token.</small>
+      </label>
+    </div>
+    <p class="small muted">Logged-out access only; if Facebook shows a login wall the source pauses. The Apify fallback is paid per listing and only runs when a token is set.</p>
+  </fieldset>
+
+  <fieldset>
     <legend>Notifications</legend>
     <div class="form-grid">
       <label>

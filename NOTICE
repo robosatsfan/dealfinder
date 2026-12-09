@@ -39,6 +39,84 @@ Full license text of the original:
   SOFTWARE.
 
 -------------------------------------------------------------------------------
+secondhand-mcp
+https://github.com/jlsookiki/secondhand-mcp
+Copyright (c) 2025
+Licensed under the MIT License.
+
+Used for: the logged-out Facebook Marketplace flow, extraction of the listing
+feed from feed_units (choosing the block with the most listings), the
+city/street location lookup and nearest-city-page selection, and login-wall
+detection.
+
+Full license text of the original:
+
+  MIT License
+
+  Copyright (c) 2025
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+-------------------------------------------------------------------------------
+facebook-marketplace-scraper
+https://github.com/2scraper/facebook-marketplace-scraper
+Copyright (c) 2026 2scraper
+Licensed under the MIT License.
+
+Used for: parsing Facebook's application/json script blocks, detection of
+login/checkpoint/error routes, and the search URL parameters for price and
+sort order.
+
+Full license text of the original:
+
+  MIT License
+
+  Copyright (c) 2026 2scraper
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+-------------------------------------------------------------------------------
+GeoNames postal code data
+https://download.geonames.org/export/zip/
+The bundled app/data/plz_de.csv.gz is derived from the GeoNames DE postal code
+extract, licensed under the Creative Commons Attribution 4.0 License
+(CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+Used for: mapping a German postal code to its place name and coordinates.
+
+-------------------------------------------------------------------------------
 Ideas only (no code copied):
 
 - DanielStefanK/kleinanzeigen-alert (search URL parameter layout)

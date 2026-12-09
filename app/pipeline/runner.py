@@ -230,7 +230,11 @@ async def _send_or_hold(
         row.reason = (row.reason or "") + "; Telegram bot is not running"
         return False
 
-    ok = await tg.send_alert(row, evaluation, search)
+    try:
+        ok = await tg.send_alert(row, evaluation, search)
+    except Exception as exc:
+        log.warning("Telegram send failed for %s: %s", row.external_id, exc)
+        ok = False
     if ok:
         row.status = "notified"
         result.notified += 1
@@ -517,7 +521,7 @@ async def _run(session: Session, search: Search, result: RunResult, *, notify: b
         needs_details = (
             source_impl is not None
             and not raw.extra.get("details_fetched")
-            and candidate.source in ("kleinanzeigen", "ebay")
+            and candidate.source in ("kleinanzeigen", "ebay", "facebook")
         )
         if needs_details and details_budget > 0 and not detail_blocked:
             try:

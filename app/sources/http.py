@@ -89,14 +89,16 @@ class PoliteClient:
     def blocked_until(self, host: str) -> datetime | None:
         return self._state(host).blocked_until
 
-    async def get(
+    async def _request(
         self,
+        method: str,
         url: str,
         *,
         allowed_hosts: tuple[str, ...] = (),
         headers: dict[str, str] | None = None,
         expect: str = "",
-    ) -> str:
+        data: dict[str, str] | None = None,
+    ) -> httpx.Response:
         host = urlparse(url).hostname or ""
         if not host:
             raise FetchError("Invalid URL")
@@ -118,14 +120,14 @@ class PoliteClient:
                 await asyncio.sleep(wait)
 
             try:
-                response = await self._client.get(url, headers=headers)
+                response = await self._client.request(method, url, headers=headers, data=data)
             except httpx.HTTPError as exc:
                 state.last_request = time.monotonic()
                 # One retry for transient transport errors.
                 log.info("HTTP error for %s (%s); retrying once", url, exc)
                 await asyncio.sleep(5)
                 try:
-                    response = await self._client.get(url, headers=headers)
+                    response = await self._client.request(method, url, headers=headers, data=data)
                 except httpx.HTTPError as exc2:
                     state.last_request = time.monotonic()
                     raise FetchError(f"Network error: {exc2.__class__.__name__}") from exc2
@@ -157,6 +159,40 @@ class PoliteClient:
             raise FetchError(f"Unexpected content type: {response.headers.get('content-type')}")
 
         state.block_streak = 0
+        return response
+
+    async def get(
+        self,
+        url: str,
+        *,
+        allowed_hosts: tuple[str, ...] = (),
+        headers: dict[str, str] | None = None,
+        expect: str = "",
+        return_url: bool = False,
+    ) -> str | tuple[str, str]:
+        response = await self._request(
+            "GET", url, allowed_hosts=allowed_hosts, headers=headers, expect=expect
+        )
+        if return_url:
+            return response.text, str(response.url)
+        return response.text
+
+    async def post(
+        self,
+        url: str,
+        *,
+        data: dict[str, str] | None = None,
+        allowed_hosts: tuple[str, ...] = (),
+        headers: dict[str, str] | None = None,
+        expect: str = "",
+        return_url: bool = False,
+    ) -> str | tuple[str, str]:
+        """POST with the same per-host gap, retry and block behaviour as GET."""
+        response = await self._request(
+            "POST", url, allowed_hosts=allowed_hosts, headers=headers, expect=expect, data=data
+        )
+        if return_url:
+            return response.text, str(response.url)
         return response.text
 
     def _register_block(self, state: _HostState) -> datetime:

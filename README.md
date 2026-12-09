@@ -16,7 +16,8 @@ Work in progress, built milestone by milestone — see the plan.
 ## Features
 
 - Sources: Kleinanzeigen.de, eBay.de (official Browse API), mydealz.de,
-  Geizhals.de (reference price), generic shop product URLs (JSON-LD/OpenGraph).
+  Facebook Marketplace (logged out), Geizhals.de (reference price), generic shop
+  product URLs (JSON-LD/OpenGraph).
 - Per-search modes: `price_limit`, `ai`, `both`.
 - Heuristic scam scoring with configurable weights plus optional AI judgement.
 - Telegram alerts with inline actions, mute, pause and quiet hours.
@@ -83,10 +84,35 @@ price, and notifies on the price gate.
 | Kleinanzeigen.de | HTML search + detail pages | Full scam heuristics; ≥5 min interval |
 | eBay.de | Official Browse API | Needs App ID/Cert ID; fixed price + auction; seller feedback |
 | mydealz.de | Public RSS feed (`/rss/new`) | Filtered locally by your query; shop deals, no classifieds scam rules |
+| Facebook Marketplace | Logged-out HTML pages with embedded JSON | Needs a PLZ; no login/browser; optional paid Apify fallback |
 | Shop product URL | One or more URLs in the query field | JSON-LD → OpenGraph → microdata; Amazon best effort |
 
 Geizhals is kept as a placeholder: it answers with a Cloudflare challenge, so the
 reference chain in Settings is used instead.
+
+### Facebook Marketplace
+
+The Facebook source is **logged out only**. It does not log in, store cookies,
+use a proxy, solve CAPTCHAs or start a headless browser. If Facebook shows a
+login wall, checkpoint or consent wall, the source is marked blocked and pauses
+through the normal backoff mechanism. No attempt is made to get around it.
+
+- It reads the newest results of the normal Marketplace search (at most 40 per
+  run, usually about 24 from Facebook's first page).
+- A postal code is required: either on the search itself or as the default PLZ
+  in **Settings → Facebook Marketplace**. The PLZ is resolved to the nearest
+  Facebook city page with a bundled GeoNames extract.
+- Seller names are never stored. Seller ids are kept only as a salted SHA-256
+  hash, together with join date and rating count/average for the scam rules.
+- **Optional paid fallback:** if an Apify token is set, mode `auto` retries the
+  same search through `apify/facebook-marketplace-scraper` when HTTP is blocked
+  or the page layout breaks. Mode `apify` always uses Apify. A daily run cap and
+  an item limit protect the budget. The actor currently costs roughly $6.20 per
+  1,000 listings on the free Apify plan and less on paid plans (about
+  $0.50–6 per 1,000 depending on plan and actor).
+- **Legal:** Meta's terms prohibit automated collection. Meta v. Bright Data
+  (2024) concerned logged-out public data, but this is not legal advice. Use the
+  source for personal, moderate use only.
 
 ## AI judge
 
@@ -191,8 +217,9 @@ challenge and are therefore not used.
 
 Only bootstrap settings (data dir, port, log level) come from the environment.
 Everything else — Telegram token and chat ID, AI endpoint and key, eBay keys,
-scam-rule weights, quiet hours — is entered in the web UI and stored in the
-SQLite database inside the data directory. No secrets belong in this repo.
+Facebook/Apify settings, scam-rule weights, quiet hours — is entered in the web
+UI and stored in the SQLite database inside the data directory. No secrets
+belong in this repo.
 
 Environment variables (see `app/config.py`):
 
