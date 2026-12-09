@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from app.web.charts import line_chart
+from app.web.charts import grouped_bar_chart, line_chart
 
 
 def test_empty_chart():
@@ -45,3 +45,32 @@ def test_unsorted_input_is_sorted():
     chart = line_chart([(now, 300), (now - timedelta(days=1), 200)])
     assert chart is not None
     assert chart.start < chart.end
+
+
+def test_grouped_bars_one_per_series_and_label():
+    chart = grouped_bar_chart(
+        ["a", "b"],
+        [("offers", [2, 4], "red"), ("wanted", [1, 0], "gold")],
+    )
+    assert chart is not None
+    assert chart.max_value == 4
+    assert len(chart.bars) == 4
+    # Taller value -> smaller y and larger height.
+    offers = [bar for bar in chart.bars if bar.title.startswith("b · offers")]
+    assert offers and offers[0].height > 0
+    wanted = [bar for bar in chart.bars if bar.title.startswith("b · wanted")]
+    assert wanted and wanted[0].height == 0
+    assert chart.bars[0].width >= 0.5
+
+
+def test_grouped_bars_labels_are_thinned():
+    labels = [f"d{i}" for i in range(60)]
+    chart = grouped_bar_chart(labels, [("x", [1] * 60, "red")])
+    assert chart is not None
+    assert len(chart.x_labels) <= 12
+    assert chart.x_labels[0][1] == "d0"
+
+
+def test_grouped_bars_empty_and_all_zero():
+    assert grouped_bar_chart([], [("x", [], "red")]) is None
+    assert grouped_bar_chart(["a"], [("x", [0], "red")]) is None

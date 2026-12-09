@@ -52,3 +52,21 @@ article.listing h3 { margin: 0 0 .2rem; font-size: 1.02rem; }
 .chip.err { border-color: #c22; color: #a11; }
 fieldset { border: 1px solid var(--pico-muted-border-color); border-radius: 8px; padding: .75rem 1rem 1rem; margin-bottom: 1rem; }
 fieldset legend { font-weight: 700; padding: 0 .4rem; }
+
+/* Statistics */
+.stats-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.stats-filter { margin: 0; flex: 1; justify-content: flex-end; }
+.stats-filter label { min-width: 150px; }
+.stats-table { min-width: 900px; }
+.stats-table td { vertical-align: middle; }
+.stat-cell { min-width: 100px; }
+.bar-track { height: 6px; margin-top: .2rem; border-radius: 999px; background: var(--pico-muted-border-color); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--pico-primary); }
+.bar-fill.wanted { background: #d9a400; }
+.range-cell { min-width: 170px; }
+.range-track { position: relative; height: 16px; margin: .25rem 0 .15rem; }
+.range-span { position: absolute; top: 7px; height: 2px; background: var(--pico-muted-color); }
+.range-iqr { position: absolute; top: 3px; height: 10px; border: 1px solid var(--pico-primary); border-radius: 3px; background: var(--pico-primary-focus); }
+.range-median { position: absolute; top: 0; width: 2px; height: 16px; margin-left: -1px; background: var(--pico-primary); }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+.legend-dot { display: inline-block; width: .65rem; height: .65rem; margin-right: .25rem; border-radius: 2px; vertical-align: middle; }

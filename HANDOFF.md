@@ -7,10 +7,10 @@ contains no secrets.
 
 | Repo | URL | Version |
 |---|---|---|
-| App | https://github.com/robosatsfan/dealfinder | tag `v0.1.4` |
-| YunoHost package | https://github.com/robosatsfan/dealfinder_ynh | `0.1.4~ynh1` |
+| App | https://github.com/robosatsfan/dealfinder | tag `v0.1.5` |
+| YunoHost package | https://github.com/robosatsfan/dealfinder_ynh | `0.1.5~ynh1` |
 
-- 123 tests pass (`pytest -q`).
+- 132 tests pass (`pytest -q`).
 - The package pins the app's GitHub tag tarball + SHA-256; upgrading the app
   means a new tag, then bumping `manifest.toml` in the package.
 - The app repo `main` may contain commits after the pinned tag (e.g. this file);
@@ -37,8 +37,8 @@ Deployment paths on the Pi:
   `gemini-3.8-flash`, prices 0/0, 100 calls/day. Test passed (“answered, 24
   tokens”). A 503 from Google is transient; the pipeline falls back to
   price + rules.
-- **Telegram:** not configured as of the last screenshot. Needs bot token +
-  chat ID in Settings, then “Send test message”.
+- **Telegram:** configured on the Pi (token + chat ID saved), test message
+  sent.
 - **Sources:** Kleinanzeigen is the main live source. eBay needs App ID/Cert ID
   in Settings. mydealz uses its public RSS feed. Shop mode expects product URLs
   in the search query. Geizhals is unreachable (Cloudflare) and intentionally
@@ -54,6 +54,10 @@ Deployment paths on the Pi:
   previously `/static/*` 404'd and the UI was unstyled.
 - `v0.1.4`: AI client sends `User-Agent: DealFinder/<version>` and
   `x-opencode-session`, required by OpenCode Go.
+- `v0.1.5`: Statistics page (`/stats`) with per-search offers, price
+  percentiles/range bars/trend, and a local demand index built from
+  Kleinanzeigen wanted ads. Server-rendered SVG bar chart, no new dependencies
+  or migrations.
 
 ## Known issues / deliberate choices
 
@@ -109,11 +113,9 @@ pytest -q
 
 ## Suggested next steps
 
-1. Configure Telegram, send a test message, create a real search, dry-run it,
-   then enable.
-2. Let it run for a few days; use ✅/🚩 feedback so the Tuning page can suggest
-   weight changes.
-3. Add eBay API keys (free at developer.ebay.com) to improve the reference
+1. Let searches run for a few days, then review the new **Statistics** page
+   (`/stats`); use ✅/🚩 feedback so the Tuning page can suggest weight changes.
+2. Add eBay API keys (free at developer.ebay.com) to improve the reference
    price and enable the eBay source.
-4. Test a real backup/restore on the Pi.
-5. Optional: automatic AI retry/backoff and configurable timeout (0.1.5).
+3. Test a real backup/restore on the Pi.
+4. Optional: automatic AI retry/backoff and configurable timeout (0.1.6).

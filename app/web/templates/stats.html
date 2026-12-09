@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Statistics · DealFinder{% endblock %}
+{% block content %}
+<div class="stats-head">
+  <div>
+    <h1 style="font-size:1.5rem;margin-bottom:.2rem">Statistics</h1>
+    <p class="small muted" style="margin:0">
+      {{ report.scope_name }} · last {{ report.days }} days (since {{ report.since|localtime("%d.%m.%Y") }})
+    </p>
+  </div>
+  <form method="get" action="{{ base }}/stats" class="form-grid stats-filter">
+    <label>Period
+      <select name="days">
+        {% for p in periods %}<option value="{{ p }}" {{ 'selected' if p == days else '' }}>Last {{ p }} days</option>{% endfor %}
+      </select>
+    </label>
+    <label>Scope
+      <select name="search_id">
+        <option value="">All searches</option>
+        {% for s in report.searches %}
+        <option value="{{ s.id }}" {{ 'selected' if s.id == search_id else '' }}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div><button type="submit">Apply</button></div>
+  </form>
+</div>
+
+<p class="small muted">
+  <strong>Offers</strong> are listings for sale; <strong>wanted ads</strong> (“Suche …”) are the
+  buyer side. The demand index is wanted ads per 100 Kleinanzeigen offers. A listing is
+  counted in the period when it was first seen, for the search that first saw it.
+</p>
+
+<div class="grid-cards">
+  <div class="card-stat">
+    <div class="label">Offers</div>
+    <div class="value">{{ report.offers }}</div>
+    <div class="small muted">{{ report.offers_per_day }}/day · {{ report.prices.count }} with a price</div>
+  </div>
+  <div class="card-stat">
+    <div class="label">Market demand</div>
+    <div class="value">{{ report.wanted }}
+      {% if report.has_data %}<span class="badge {{ 'warn' if report.demand_label in ('high demand', 'demand only') else 'ok' if report.demand_label == 'balanced' else 'muted' }}" style="font-size:.7rem;vertical-align:middle">{{ report.demand_label }}</span>{% endif %}
+    </div>
+    <div class="small muted">
+      wanted ads{% if report.demand_per_100 is not none %} · {{ report.demand_per_100 }} per 100 offers{% elif report.wanted %} · measured on Kleinanzeigen{% endif %}
+    </div>
+  </div>
+  <div class="card-stat">
+    <div class="label">Median offer price</div>
+    <div class="value">{{ report.prices.median|money }}</div>
+    <div class="small muted">{% if report.prices.has_data %}{{ report.prices.p25|money }} – {{ report.prices.p75|money }} · {{ report.prices.count }} offers{% else %}no priced offers yet{% endif %}</div>
+  </div>
+  <div class="card-stat">
+    <div class="label">Deals alerted</div>
+    <div class="value">{{ report.deals }}</div>
+    <div class="small muted">{{ report.scam }} scam dropped · {{ report.filtered }} filtered</div>
+  </div>
+</div>
+
+<section style="margin-top:1.5rem">
+  <h2 style="font-size:1.15rem">Offers and demand by search</h2>
+  {% if report.rows %}
+  <div style="overflow-x:auto">
+  <table class="compact stats-table">
+    <thead>
+      <tr>
+        <th>Search</th>
+        <th>Offers</th>
+        <th>Wanted (demand)</th>
+        <th>Demand index</th>
+        <th>Median</th>
+        <th>Price range</th>
+        <th>Alerts</th>
+        <th>Last seen</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for row in report.rows %}
+      <tr>
+        <td>
+          <a href="{{ base }}/stats?days={{ report.days }}{% if row.search_id %}&search_id={{ row.search_id }}{% endif %}">{{ row.name }}</a>
+          {% if not row.enabled %}<span class="badge muted">paused</span>{% endif %}
+          <div class="small muted">{{ row.query or "—" }}</div>
+        </td>
+        <td class="stat-cell">
+          <span class="price">{{ row.offers }}</span>
+          <div class="bar-track" title="{{ row.offers }} offers">
+            <span class="bar-fill primary" style="width:{{ row.offer_pct }}%"></span>
+          </div>
+        </td>
+        <td class="stat-cell">
+          <span class="price" style="color:#8a6200">{{ row.wanted }}</span>
+          <div class="bar-track" title="{{ row.wanted }} wanted ads">
+            <span class="bar-fill wanted" style="width:{{ row.wanted_pct }}%"></span>
+          </div>
+        </td>
+        <td class="small">
+          {% if row.demand_per_100 is not none %}
+            <span class="badge {{ row.demand_class }}">{{ row.demand_label }}</span>
+            <div class="muted">{{ row.demand_per_100 }} per 100 offers</div>
+          {% else %}
+            <span class="badge {{ row.demand_class }}">{{ row.demand_label }}</span>
+          {% endif %}
+        </td>
+        <td class="price">
+          {{ row.prices.median|money }}
+          {% if row.prices.count %}<div class="small muted">p25 {{ row.prices.p25|money }}</div>{% endif %}
+        </td>
+        <td class="range-cell">
+          {% if row.range_bar %}
+          <div class="range-track" title="{{ row.prices.minimum|money }} – {{ row.prices.maximum|money }}">
+            <span class="range-span" style="left:{{ row.range_bar.left }}%;width:{{ row.range_bar.width }}%"></span>
+            <span class="range-iqr" style="left:{{ row.range_bar.iqr_left }}%;width:{{ row.range_bar.iqr_width }}%"></span>
+            <span class="range-median" style="left:{{ row.range_bar.median_left }}%"></span>
+          </div>
+          <div class="small muted">{{ row.prices.minimum|money }} – {{ row.prices.maximum|money }}</div>
+          {% else %}
+          <span class="muted small">—</span>
+          {% endif %}
+        </td>
+        <td class="small">
+          {% if row.deals %}<span class="badge ok">{{ row.deals }}</span>{% else %}<span class="muted">0</span>{% endif %}
+          {% if row.filtered or row.scam %}<div class="muted">{{ row.filtered }} filtered · {{ row.scam }} scam</div>{% endif %}
+        </td>
+        <td class="small muted">{{ row.last_seen|ago }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="toast">No searches yet. Create one under <a href="{{ base }}/searches/new">Searches</a>.</div>
+  {% endif %}
+</section>
+
+{% if report.has_data %}
+<div class="grid-2" style="margin-top:1.5rem">
+  <section>
+    <h2 style="font-size:1.15rem">Median offer price</h2>
+    {% if report.price_chart %}
+    <div class="card-stat" style="padding:1rem">
+      <svg viewBox="0 0 {{ report.price_chart.width }} {{ report.price_chart.height }}" style="width:100%;height:auto"
+           role="img" aria-label="Median offer price over time">
+        <polygon points="{{ report.price_chart.area }}" fill="var(--pico-primary-focus)" opacity="0.35"></polygon>
+        <polyline points="{{ report.price_chart.polyline }}" fill="none" stroke="var(--pico-primary)"
+                  stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></polyline>
+        {% if report.price_chart.median_y is not none %}
+        <line x1="{{ report.price_chart.plot_left }}" y1="{{ report.price_chart.median_y }}"
+              x2="{{ report.price_chart.plot_right }}" y2="{{ report.price_chart.median_y }}"
+              stroke="#b33" stroke-width="1.2" stroke-dasharray="6 4"></line>
+        {% endif %}
+      </svg>
+      <div class="small muted" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <span>{{ report.price_chart.start|localtime("%d.%m.%Y") }} → {{ report.price_chart.end|localtime("%d.%m.%Y") }}</span>
+        <span>min {{ report.price_chart.min_price|money }} · max {{ report.price_chart.max_price|money }}
+          {% if report.price_chart.median is not none %} · <span style="color:#b33">median {{ report.price_chart.median|money }}</span>{% endif %}</span>
+      </div>
+    </div>
+    {% else %}
+    <div class="toast">Not enough priced offers in this period.</div>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2 style="font-size:1.15rem">Offers vs. wanted ads</h2>
+    {% if report.activity_chart %}
+    <div class="card-stat" style="padding:1rem">
+      <svg viewBox="0 0 {{ report.activity_chart.width }} {{ report.activity_chart.height }}" style="width:100%;height:auto"
+           role="img" aria-label="Offers and wanted ads over time">
+        {% for y, label in report.activity_chart.grid_lines %}
+        <line x1="{{ report.activity_chart.padding }}" y1="{{ y }}" x2="{{ report.activity_chart.plot_right }}" y2="{{ y }}"
+              stroke="var(--pico-muted-border-color)" stroke-width="1"></line>
+        <text x="{{ report.activity_chart.padding - 5 }}" y="{{ y + 4 }}" text-anchor="end"
+              font-size="10" fill="var(--pico-muted-color)">{{ label }}</text>
+        {% endfor %}
+        {% for bar in report.activity_chart.bars %}
+        <rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"
+              fill="{{ bar.color }}" rx="1"><title>{{ bar.title }}</title></rect>
+        {% endfor %}
+        {% for x, label in report.activity_chart.x_labels %}
+        <text x="{{ x }}" y="{{ report.activity_chart.height - 8 }}" text-anchor="middle"
+              font-size="10" fill="var(--pico-muted-color)">{{ label }}</text>
+        {% endfor %}
+      </svg>
+      <div class="small muted" style="display:flex;gap:1rem;flex-wrap:wrap">
+        <span><span class="legend-dot" style="background:var(--pico-primary)"></span> Offers</span>
+        <span><span class="legend-dot" style="background:#d9a400"></span> Wanted ads (demand)</span>
+      </div>
+    </div>
+    {% else %}
+    <div class="toast">No activity in this period.</div>
+    {% endif %}
+  </section>
+</div>
+{% else %}
+  <div class="toast" style="margin-top:1.5rem">No listings in this period yet. Run a search or choose a longer period.</div>
+{% endif %}
+
+<section style="margin-top:1.5rem">
+  <details>
+    <summary class="small muted">How these numbers are calculated</summary>
+    <ul class="small muted" style="margin-top:.5rem">
+      <li><strong>Offers</strong> — stored listings excluding buyer-side wanted ads, including filtered and scam listings. Price statistics only use offers with a positive price.</li>
+      <li><strong>Wanted ads</strong> — titles and descriptions matching “Suche …”, “Gesucht” or “WTB”. They are dropped by the pipeline but are a useful local demand signal.</li>
+      <li><strong>Demand index</strong> — wanted ads per 100 Kleinanzeigen offers. High demand means more buyers than sellers; supply-heavy means the opposite. Sources without wanted ads (eBay, mydealz, shops) are supply-only, so demand shows as “not measured” for them.</li>
+      <li><strong>Price range</strong> — thin line: min–max; box: p25–p75; tick: median. All ranges use the same price scale.</li>
+      <li>Listings are stored once, counted in the period when they were first seen, and attributed to the search that first saw them. Price history for individual products is on the <a href="{{ base }}/finds">Finds</a> page.</li>
+    </ul>
+  </details>
+</section>
+{% endblock %}

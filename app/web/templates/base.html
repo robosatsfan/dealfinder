@@ -15,6 +15,7 @@
     <a class="brand" href="{{ base }}/">🎯 DealFinder</a>
     {% set path = request.url.path %}
     <a href="{{ base }}/" class="{{ 'active' if path == base ~ '/' or path == base or path == base ~ '' else '' }}">Dashboard</a>
+    <a href="{{ base }}/stats" class="{{ 'active' if path.startswith(base ~ '/stats') else '' }}">Statistics</a>
     <a href="{{ base }}/searches" class="{{ 'active' if path.startswith(base ~ '/searches') else '' }}">Searches</a>
     <a href="{{ base }}/finds" class="{{ 'active' if path.startswith(base ~ '/finds') else '' }}">Finds</a>
     <a href="{{ base }}/settings" class="{{ 'active' if path.startswith(base ~ '/settings') else '' }}">Settings</a>

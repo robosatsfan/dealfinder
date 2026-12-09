@@ -20,6 +20,7 @@ Work in progress, built milestone by milestone — see the plan.
 - Per-search modes: `price_limit`, `ai`, `both`.
 - Heuristic scam scoring with configurable weights plus optional AI judgement.
 - Telegram alerts with inline actions, mute, pause and quiet hours.
+- Statistics page: offers, prices and local market demand per search.
 - Web UI with no build step: Jinja2 + HTMX + Pico.css.
 
 ## Requirements
@@ -142,6 +143,24 @@ Guard rails:
 Mode `both` means *both* gates must pass: the price must be at or below the
 limit **and** the AI deal score must reach the minimum. `ai` ignores the price
 gate, `price_limit` ignores the AI.
+
+## Statistics
+
+**Statistics** (in the top navigation) shows what your searches have seen over
+the last 7, 30, 90, 180 or 365 days, for all searches or one search:
+
+- **Offers** — real sale listings, with a per-search count and daily activity.
+- **Market demand** — Kleinanzeigen wanted ads (“Suche …”, “Gesucht”, “WTB”)
+  that the pipeline filters out. The demand index is wanted ads per 100
+  Kleinanzeigen offers; sources without wanted ads are supply-only and show
+  “not measured”.
+- **Prices** — min, p25, median, p75 and max of offer prices per search, a
+  shared range bar to compare searches, and a median-price trend.
+- **Outcome** — alerts sent, scam drops and filtered listings.
+
+Listings are stored once and attributed to the search that first saw them.
+Individual product price history is still available from the 📈 button on a
+find.
 
 ## Price history and rule tuning
 

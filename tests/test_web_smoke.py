@@ -5,7 +5,7 @@ from app.runtime import runtime
 
 
 def test_pages_render(client):
-    for url in ["/", "/searches", "/searches/new", "/finds", "/settings", "/logs", "/healthz"]:
+    for url in ["/", "/searches", "/searches/new", "/finds", "/stats", "/settings", "/logs", "/healthz"]:
         response = client.get(url)
         assert response.status_code == 200, url
 
