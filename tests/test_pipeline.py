@@ -183,3 +183,30 @@ async def test_source_error_is_recorded(session, search_row, monkeypatch):
     session.refresh(search_row)
     assert search_row.last_status == "error"
     assert "boom" in (search_row.last_error or "")
+
+
+async def test_ai_mode_uses_ai_verdict(session, search_row, monkeypatch):
+    from app.pipeline.decide import AiVerdict
+    from app.runtime import runtime
+
+    runtime.update_settings(ai_enabled=True, ai_api_key="sk-x", ai_model="test-model",
+                            reference_lookup_enabled=False)
+    search_row.mode = "ai"
+    session.add(search_row)
+    session.commit()
+
+    async def fake_judge(session_, search_, raw, prices_, assessment_, result_):
+        return AiVerdict(matches_request=True, deal_score=88, scam_risk=5,
+                         reasoning="Guter Deal.", model="test-model", tokens=120, cost=0.001)
+
+    monkeypatch.setattr("app.pipeline.ai_judge.judge", fake_judge)
+    _patch_source(monkeypatch, FakeSource([raw_listing("111", 400.0)]))
+
+    result = await run_search(search_row.id, notify=True, trigger="test")
+    assert result.matched == 1
+    assert result.ai_calls == 0  # fake judge does not record usage
+
+    evaluation = session.exec(select(Evaluation)).one()
+    assert evaluation.ai_deal_score == 88
+    assert evaluation.ai_model == "test-model"
+    assert evaluation.ai_reasoning == "Guter Deal."

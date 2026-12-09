@@ -150,6 +150,7 @@ class Evaluation(SQLModel, table=True):
     ai_cost: Optional[float] = None
 
     reference_price: Optional[float] = None
+    reference_source: Optional[str] = None  # ebay | amazon | median_new | median_used
     median_price: Optional[float] = None
     decision: Optional[str] = None  # notify | skip | scam | price_only | ai_only
     user_feedback: Optional[str] = None  # scam | ok | interested (from Telegram or UI)
@@ -163,6 +164,7 @@ class PriceHistory(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     product_key: str = Field(index=True)
     source: str = Field(default="")
+    condition: Optional[str] = None
     price: float
     observed_at: datetime = Field(default_factory=utcnow, index=True)
 
@@ -199,6 +201,11 @@ class Setting(SQLModel, table=True):
     ai_model: str = Field(default="")
     ai_daily_budget: float = Field(default=0.0)  # USD/day, 0 = unlimited
     ai_max_calls_per_day: int = Field(default=200)
+    ai_input_usd_per_mtok: float = Field(default=0.0)  # for budget accounting
+    ai_output_usd_per_mtok: float = Field(default=0.0)
+
+    # Reference new price: eBay API if keys are set, else Amazon, else medians.
+    reference_lookup_enabled: bool = Field(default=True)
 
     # eBay
     ebay_app_id: str = Field(default="")
@@ -280,6 +287,32 @@ class PendingAlert(SQLModel, table=True):
     evaluation_id: Optional[int] = Field(default=None, foreign_key="evaluations.id")
     created_at: datetime = Field(default_factory=utcnow)
     hold_reason: str = Field(default="quiet")  # quiet | mute
+
+
+class AiCache(SQLModel, table=True):
+    """One AI verdict per (listing, search intent, model). Survives dry runs."""
+
+    __tablename__ = "ai_cache"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    cache_key: str = Field(index=True, unique=True)
+    model: str = Field(default="")
+    payload: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class ReferenceCache(SQLModel, table=True):
+    """External reference price per search query, refreshed weekly."""
+
+    __tablename__ = "reference_cache"
+
+    key: str = Field(primary_key=True)
+    price: float
+    source: str = Field(default="")
+    product_name: str = Field(default="")
+    url: str = Field(default="", sa_column=_text_column())
+    samples: int = Field(default=0)
+    fetched_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 DEFAULT_SCAM_WEIGHTS: dict[str, int] = {

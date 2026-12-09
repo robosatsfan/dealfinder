@@ -58,13 +58,23 @@ def _score_line(deal: int | None, scam: int | None) -> str:
     return " · ".join(parts)
 
 
-def _relative(price: float | None, reference: float | None) -> str | None:
+REFERENCE_LABELS = {
+    "ebay": "eBay new",
+    "amazon": "Amazon new",
+    "median_new": "new median",
+    "median_used": "used median",
+    "median": "market median",
+}
+
+
+def _relative(price: float | None, reference: float | None, source: str | None = None) -> str | None:
     if not price or not reference or reference <= 0:
         return None
     pct = (price - reference) / reference * 100
     if pct > -1:
         return None
-    return f"−{abs(pct):.0f} % vs. reference {format_money(reference)}"
+    label = REFERENCE_LABELS.get(source or "", "reference")
+    return f"−{abs(pct):.0f} % vs. {label} {format_money(reference)}"
 
 
 def alert_kind(listing: Listing) -> str:
@@ -97,7 +107,7 @@ def build_alert(
     lines.append(price_line)
 
     reference = getattr(evaluation, "reference_price", None) if evaluation else None
-    ref_line = _relative(listing.price, reference)
+    ref_line = _relative(listing.price, reference, getattr(evaluation, "reference_source", None))
     if ref_line:
         lines.append(_esc(ref_line))
 

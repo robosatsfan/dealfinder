@@ -59,8 +59,11 @@ STORY_PATTERNS = {
 
 @dataclass
 class ScamContext:
-    reference_price: float | None = None
+    # Market median from comparable listings (strong signal when present).
     median_price: float | None = None
+    # External new price (eBay/Amazon) — only an implausibly low fraction of
+    # this is suspicious, because used goods legitimately sell for 40-70 %.
+    new_price: float | None = None
     seller_flagged: bool = False
     duplicate_description: bool = False
     safe_payment: bool = False
@@ -120,15 +123,20 @@ def evaluate(
         add("seller_flagged", "seller was previously flagged as a scammer")
 
     # -- price anomaly --------------------------------------------------
-    reference = ctx.reference_price or ctx.median_price
-    if reference and reference >= 40 and listing.price is not None:
-        ratio = listing.price / reference
-        if listing.price <= 5 and reference > 100:
-            add("price_way_below_reference", f"price {_money(listing.price)} vs reference {_money(reference)}")
-        elif ratio < 0.40:
-            add("price_way_below_reference", f"only {ratio:.0%} of reference price {_money(reference)}")
+    if listing.price is not None and listing.price <= 5 and (ctx.median_price or ctx.new_price or 0) > 100:
+        reference = ctx.median_price or ctx.new_price
+        add("price_way_below_reference", f"price {_money(listing.price)} vs reference {_money(reference)}")
+    elif listing.price is not None and ctx.median_price and ctx.median_price >= 40:
+        ratio = listing.price / ctx.median_price
+        if ratio < 0.40:
+            add("price_way_below_reference", f"only {ratio:.0%} of the used-market median {_money(ctx.median_price)}")
         elif ratio < 0.55:
-            add("price_far_below_reference", f"only {ratio:.0%} of reference price {_money(reference)}")
+            add("price_far_below_reference", f"only {ratio:.0%} of the used-market median {_money(ctx.median_price)}")
+    elif listing.price is not None and ctx.new_price and ctx.new_price >= 100:
+        # No used median yet: be conservative with the new-price ceiling.
+        ratio = listing.price / ctx.new_price
+        if ratio < 0.25:
+            add("price_way_below_reference", f"only {ratio:.0%} of the new price {_money(ctx.new_price)}")
 
     # -- seller ---------------------------------------------------------
     seller = listing.seller
@@ -173,8 +181,9 @@ def evaluate(
     # -- shipping / images / duplication -------------------------------
     shipping = bool(listing.extra.get("shipping_available")) or bool(listing.shipping_price)
     pickup_only = bool(listing.extra.get("pickup_only"))
-    if shipping and not pickup_only and reference and listing.price is not None:
-        if listing.price / reference < 0.5:
+    market = ctx.median_price or ctx.new_price
+    if shipping and not pickup_only and market and listing.price is not None:
+        if listing.price / market < 0.5:
             add("shipping_only_low_price", "shipping only, at a very low price")
 
     image_count = len(listing.images or [])

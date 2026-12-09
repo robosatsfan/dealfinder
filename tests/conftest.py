@@ -18,12 +18,14 @@ import pytest  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.db.models import (  # noqa: E402
+    AiCache,
     AiUsage,
     Evaluation,
     Listing,
     LogEntry,
     PendingAlert,
     PriceHistory,
+    ReferenceCache,
     Search,
     SellerFlag,
     Setting,
@@ -43,6 +45,8 @@ def clean_db(_database):
     """Wipe rows between tests; the schema stays."""
     tables = [
         PendingAlert,
+        AiCache,
+        ReferenceCache,
         Evaluation,
         PriceHistory,
         Listing,
@@ -59,10 +63,12 @@ def clean_db(_database):
             conn.execute(text(f"DELETE FROM {model.__tablename__}"))
         conn.execute(text("INSERT INTO settings (id, telegram_enabled, telegram_token, telegram_chat_id,"
                           " ai_enabled, ai_base_url, ai_api_key, ai_model, ai_daily_budget,"
-                          " ai_max_calls_per_day, ebay_app_id, ebay_cert_id, notify_enabled, paused,"
+                          " ai_max_calls_per_day, ai_input_usd_per_mtok, ai_output_usd_per_mtok,"
+                          " reference_lookup_enabled,"
+                          " ebay_app_id, ebay_cert_id, notify_enabled, paused,"
                           " quiet_mode, scam_weights, updated_at)"
-                          " VALUES (1, 0, '', '', 0, '', '', '', 0, 200, '', '', 1, 0, 'drop', '{}',"
-                          " '2026-01-01 00:00:00')"))
+                          " VALUES (1, 0, '', '', 0, '', '', '', 0, 200, 0, 0, 0, '', '', 1, 0, 'drop',"
+                          " '{}', '2026-01-01 00:00:00')"))
     from app.runtime import runtime
 
     runtime._settings = None

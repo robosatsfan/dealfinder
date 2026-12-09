@@ -72,11 +72,59 @@ drop-vs-digest behaviour live in **Settings → Notifications**.
 
 What a first run can and cannot do without an AI key: it fetches Kleinanzeigen
 search pages, fetches at most 12 detail pages per run (cheapest candidates
-first), applies keyword/price/condition filters, scores scam heuristics, and
-notifies on the price gate. The rolling median price reference only starts
-working after a few listings of the same product have been seen. AI scoring,
-Geizhals references, eBay, mydealz and the shop watcher come in later
-milestones.
+first), applies keyword/price/condition filters, scores scam heuristics, looks up
+a reference price, and notifies on the price gate. eBay, mydealz and the shop
+watcher come in milestone 5.
+
+## AI judge
+
+Settings → AI judge: any OpenAI-compatible endpoint (base URL, key, model).
+Examples: `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`,
+`http://127.0.0.1:11434/v1` for Ollama. Press **Test AI connection** after
+saving.
+
+For every candidate that survives the cheap filters (and is not already a hard
+scam), the judge receives the search intent + hint, the listing and seller, the
+reference prices and the rule findings, and must answer strict JSON:
+
+```json
+{"matches_request": true, "product_identified": "RTX 4070 Super 12GB",
+ "deal_score": 78, "scam_risk": 12, "fair_price_estimate": 520,
+ "reasoning": "Guter Preis für eine Karte mit Rechnung."}
+```
+
+Guard rails:
+
+- **Budget** — a daily call cap and optional USD budget. Enter your provider's
+  input/output price per 1M tokens so the USD budget can be enforced; otherwise
+  only the call cap applies.
+- **Cache** — one verdict per listing + search intent + model, kept in SQLite.
+  A dry run therefore does not pay twice for the same listing.
+- **Fallback** — API errors, timeouts, non-JSON output and exhausted budgets
+  fall back to the price gate + rules; the run is not marked failed.
+- **Privacy** — the listing text (title, description up to 1800 chars, seller
+  info) is sent to the endpoint you configure. Nothing is sent unless AI is
+  enabled.
+
+Mode `both` means *both* gates must pass: the price must be at or below the
+limit **and** the AI deal score must reach the minimum. `ai` ignores the price
+gate, `price_limit` ignores the AI.
+
+## Reference prices
+
+Per search, at most once a week and at most three lookups per run:
+
+1. **eBay Browse API** — new-condition, fixed-price offers in Germany, with the
+   App ID / Cert ID from Settings. Official API, most reliable.
+2. **Amazon.de search** — best effort, one request, captcha/consent pages are
+   treated as a normal provider failure.
+3. **Rolling medians** — the used-market median of listings already seen for the
+   same product key. Needs ~4 samples before it is used.
+
+The used median is what scam rules compare against (a used item at 40–70 % of
+the new price is normal); the external new price acts as a conservative ceiling
+and as context for the AI. Geizhals and idealo currently answer with a Cloudflare
+challenge and are therefore not used.
 
 ## Configuration
 

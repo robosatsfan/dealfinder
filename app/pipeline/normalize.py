@@ -80,6 +80,56 @@ def searchable_text(listing: Listing) -> str:
     return fold(" ".join(parts))
 
 
+MODEL_MODIFIERS = {"ti", "super", "xt", "xtx", "x3d", "ultra", "pro", "max", "plus"}
+
+
+def _has_digit(token: str) -> bool:
+    return any(ch.isdigit() for ch in token)
+
+
+def matches_product(title: str, query: str) -> bool:
+    """Does a product title plausibly describe the searched model?
+
+    Used for external reference prices, where relevance matters more than
+    recall: “RTX 4070” must not be priced from “RTX 4070 Ti Super” listings, and
+    accessories such as a water block should not set the reference either.
+    """
+    title_tokens = tokens(title)
+    query_tokens = tokens(query)
+    if not title_tokens or not query_tokens:
+        return False
+
+    model_tokens = [t for t in query_tokens if _has_digit(t)]
+    for index, model in enumerate(model_tokens):
+        position = None
+        for i, token in enumerate(title_tokens):
+            if token == model:
+                position = i
+                break
+            if token.startswith(model) and token[len(model):] in MODEL_MODIFIERS:
+                position = i
+                break
+        if position is None:
+            return False
+
+        query_modifiers: list[str] = []
+        for token in query_tokens[query_tokens.index(model) + 1:][:2]:
+            if token in MODEL_MODIFIERS:
+                query_modifiers.append(token)
+        title_modifiers = [t for t in title_tokens[position + 1:position + 3] if t in MODEL_MODIFIERS]
+        if set(query_modifiers) - set(title_modifiers):
+            return False
+        if set(title_modifiers) - set(query_modifiers):
+            return False
+
+    words = [t for t in query_tokens if t not in model_tokens and len(t) > 1]
+    if words:
+        hits = sum(1 for word in words if word in title_tokens)
+        if hits < max(1, len(words) // 2):
+            return False
+    return True
+
+
 def keyword_present(text: str, keywords: list[str]) -> str | None:
     """Return the first keyword found in already-folded text."""
     for keyword in keywords:

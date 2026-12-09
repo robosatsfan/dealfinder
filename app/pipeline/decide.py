@@ -27,6 +27,12 @@ class AiVerdict:
     scam_risk: int | None = None
     reasoning: str | None = None
     fair_price: float | None = None
+    product_identified: str | None = None
+    # bookkeeping, filled by the judge
+    tokens: int | None = None
+    cost: float | None = None
+    model: str | None = None
+    cached: bool = False
 
 
 @dataclass

@@ -26,19 +26,19 @@ def keys(assessment) -> set[str]:
 
 
 def test_clean_listing_scores_zero():
-    assessment = evaluate(make_listing(), ScamContext(reference_price=500))
+    assessment = evaluate(make_listing(), ScamContext(median_price=500))
     assert assessment.score == 0
     assert assessment.reasons == []
 
 
 def test_price_way_below_reference():
-    assessment = evaluate(make_listing(price=150), ScamContext(reference_price=500))
+    assessment = evaluate(make_listing(price=150), ScamContext(median_price=500))
     assert "price_way_below_reference" in keys(assessment)
     assert assessment.score == 55
 
 
 def test_price_somewhat_below_reference():
-    assessment = evaluate(make_listing(price=250), ScamContext(reference_price=500))
+    assessment = evaluate(make_listing(price=250), ScamContext(median_price=500))
     assert "price_far_below_reference" in keys(assessment)
     assert assessment.score == 35
 
@@ -107,6 +107,21 @@ def test_score_is_capped():
         images=[],
         seller=Seller(id="1", name="x", since=date.today().isoformat(), rating_count=0),
     )
-    assessment = evaluate(listing, ScamContext(reference_price=2000, duplicate_description=True, seller_flagged=True))
+    assessment = evaluate(listing, ScamContext(median_price=2000, duplicate_description=True, seller_flagged=True))
     assert assessment.score == 100
     assert len(assessment.reasons) <= 6
+
+
+def test_new_price_ceiling_is_conservative():
+    # A used card at 50 % of the new price is normal, not a scam.
+    normal = evaluate(make_listing(price=500), ScamContext(new_price=1000))
+    assert normal.score == 0
+    # 10 % of the new price, with no market median, is suspicious.
+    weird = evaluate(make_listing(price=100), ScamContext(new_price=1000))
+    assert "price_way_below_reference" in keys(weird)
+
+
+def test_used_median_beats_new_price():
+    assessment = evaluate(make_listing(price=200), ScamContext(median_price=600, new_price=2000))
+    assert "price_way_below_reference" in keys(assessment)
+    assert "used-market median" in " ".join(assessment.reasons)

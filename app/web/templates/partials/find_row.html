@@ -20,7 +20,7 @@
       {% if ev.ai_deal_score is not none %}<span class="chip">🎯 deal {{ ev.ai_deal_score }}/100</span>{% endif %}
       {% set risk = ev.ai_scam_risk if ev.ai_scam_risk is not none else ev.rule_scam_score %}
       <span class="chip {{ 'err' if risk >= 70 else 'warn' if risk >= 40 else '' }}">🚩 scam risk {{ risk }}%</span>
-      {% if ev.reference_price %}<span class="chip">reference {{ ev.reference_price|money }}{% if pct is not none %} · {{ pct }}%{% endif %}</span>{% endif %}
+      {% if ev.reference_price %}<span class="chip">reference {{ ev.reference_price|money }}{% if pct is not none %} · {{ pct }}%{% endif %}{% if ev.reference_source %} <span class="muted">({{ ev.reference_source }})</span>{% endif %}</span>{% endif %}
       {% if ev.median_price %}<span class="chip">used median {{ ev.median_price|money }}</span>{% endif %}
       {% if ev.user_feedback %}<span class="chip">feedback: {{ ev.user_feedback }}</span>{% endif %}
       <span class="chip">{{ listing.status }}</span>

@@ -29,7 +29,7 @@ from app.pipeline.decide import decide
 from app.pipeline.filters import hard_filter
 from app.pipeline.normalize import description_hash, product_key
 from app.pipeline.query import query_from_search
-from app.pipeline.reference_price import PriceContext, price_context, record_price
+from app.pipeline.reference_price import PriceContext, record_price, resolve_reference
 from app.pipeline.scam_rules import ScamContext, evaluate
 from app.runtime import runtime
 from app.sources import SOURCE_LABELS, get_source
@@ -53,6 +53,12 @@ class RunResult:
     matched: int = 0
     notified: int = 0
     details_fetched: int = 0
+    ai_calls: int = 0
+    ai_tokens: int = 0
+    ai_cost: float = 0.0
+    reference_lookups: int = 0
+    ai_cache_writes: list = field(default_factory=list)
+    reference_memo: dict = field(default_factory=dict)
     blocked: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     items: list[dict] = field(default_factory=list)
@@ -251,12 +257,18 @@ async def _evaluate(
     row = _persist(session, raw, search.id, status="new", reason=None)
     result.new += 1
 
-    ctx_prices: PriceContext = price_context(session, row.product_key, current_price=row.price)
+    ctx_prices: PriceContext = await resolve_reference(
+        session,
+        search_text=search.query or raw.title,
+        product_key=row.product_key,
+        current_price=row.price,
+        result=result,
+    )
     duplicate = _duplicate_description(session, row.description_hash, raw.source, seller_id or None)
 
     scam_ctx = ScamContext(
-        reference_price=ctx_prices.reference,
         median_price=ctx_prices.median,
+        new_price=ctx_prices.new_price,
         seller_flagged=seller_flagged,
         duplicate_description=duplicate,
         safe_payment=bool(raw.extra.get("buyer_protection")),
@@ -274,15 +286,12 @@ async def _evaluate(
         and not assessment.hard
     ):
         try:
-            from app.pipeline.ai_judge import judge  # added in milestone 4
-        except ImportError:
-            judge = None
-        if judge is not None:
-            try:
-                ai = await judge(search, raw, ctx_prices, assessment)
-            except Exception as exc:  # AI failure must not stop the run
-                log_exception("ai", "AI judge failed", exc, session=session)
-                result.errors.append(f"AI judge failed: {exc}")
+            from app.pipeline.ai_judge import judge
+
+            ai = await judge(session, search, raw, ctx_prices, assessment, result)
+        except Exception as exc:  # AI failure must not stop the run
+            log_exception("ai", "AI judge failed", exc, session=session)
+            result.errors.append(f"AI judge failed: {exc}")
 
     decision = decide(search, raw, assessment, ai)
 
@@ -298,8 +307,11 @@ async def _evaluate(
         ai_deal_score=ai.deal_score if ai else None,
         ai_scam_risk=ai.scam_risk if ai else None,
         ai_reasoning=ai.reasoning if ai else None,
-        ai_model=runtime.settings.ai_model if ai else None,
+        ai_model=ai.model if ai else None,
+        ai_tokens=ai.tokens if ai else None,
+        ai_cost=ai.cost if ai else None,
         reference_price=ctx_prices.reference,
+        reference_source=ctx_prices.source,
         median_price=ctx_prices.median,
         decision=decision.category,
         reason=decision.reason,
@@ -344,7 +356,7 @@ async def _evaluate(
         )
 
     if not assessment.hard:
-        record_price(session, row.product_key, row.price, row.source)
+        record_price(session, row.product_key, row.price, row.source, condition=row.condition)
 
 
 async def run_search(search_id: int, *, notify: bool = True, trigger: str = "schedule") -> RunResult:
@@ -379,6 +391,12 @@ async def run_search(search_id: int, *, notify: bool = True, trigger: str = "sch
                 session.rollback()
         finally:
             runtime.run_locks.pop(search_id, None)
+
+    # AI spend and the verdict cache are committed even after a rolled-back
+    # dry run: the money was really spent and the cache avoids paying twice.
+    from app.pipeline.ai_judge import persist_ai_side_effects
+
+    persist_ai_side_effects(result)
     return result
 
 

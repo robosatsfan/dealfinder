@@ -47,6 +47,12 @@
       <label>Max calls per day
         <input name="ai_max_calls_per_day" type="number" min="0" value="{{ row.ai_max_calls_per_day }}">
       </label>
+      <label>Input price (USD / 1M tokens)
+        <input name="ai_input_usd_per_mtok" type="number" step="0.001" min="0" value="{{ row.ai_input_usd_per_mtok }}">
+      </label>
+      <label>Output price (USD / 1M tokens)
+        <input name="ai_output_usd_per_mtok" type="number" step="0.001" min="0" value="{{ row.ai_output_usd_per_mtok }}">
+      </label>
     </div>
     <label>Base URL <small class="muted">(OpenAI-compatible, e.g. https://api.openai.com/v1)</small>
       <input name="ai_base_url" value="{{ row.ai_base_url }}" placeholder="https://…/v1">
@@ -61,7 +67,29 @@
         <small class="muted">Leave blank to keep the saved key.</small>
       </label>
     </div>
-    <p class="small muted">Used as a strict-JSON judge with a daily call/token budget. If it fails, price-limit mode still works.</p>
+    <p class="small muted">Used as a strict-JSON judge with a daily call/token budget. If it fails, price-limit mode still works. Prices are only used to compute the daily USD budget; leave them at 0 to budget by call count only.</p>
+    <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap">
+      <button class="outline" type="button"
+              hx-post="{{ base }}/settings/ai/test"
+              hx-target="#ai-result" hx-swap="innerHTML"
+              hx-indicator="#ai-spinner">Test AI connection</button>
+      <span id="ai-spinner" class="htmx-indicator small muted">asking the model…</span>
+      <span class="small muted">Save first, then test.</span>
+    </div>
+    <div id="ai-result"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Reference price</legend>
+    <label>
+      <input type="checkbox" name="reference_lookup_enabled" {{ 'checked' if row.reference_lookup_enabled else '' }}>
+      Look up a “new price” for each search
+    </label>
+    <p class="small muted">
+      Chain: eBay Browse API (when keys above are set) → Amazon.de search → median of
+      new/used listings already seen. One lookup per search per week, at most three per run,
+      cached. Geizhals and idealo currently answer with a Cloudflare challenge and are not used.
+    </p>
   </fieldset>
 
   <fieldset>

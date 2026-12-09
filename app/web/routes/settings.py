@@ -64,6 +64,12 @@ async def save_settings(request: Request, session: Session = Depends(get_session
         row.ai_max_calls_per_day = max(0, int(_str(form, "ai_max_calls_per_day") or 0))
     except ValueError:
         pass
+    try:
+        row.ai_input_usd_per_mtok = max(0.0, float(_str(form, "ai_input_usd_per_mtok").replace(",", ".") or 0))
+        row.ai_output_usd_per_mtok = max(0.0, float(_str(form, "ai_output_usd_per_mtok").replace(",", ".") or 0))
+    except ValueError:
+        pass
+    row.reference_lookup_enabled = form.get("reference_lookup_enabled") == "on"
 
     row.ebay_app_id = _str(form, "ebay_app_id")
     cert = _str(form, "ebay_cert_id")
@@ -98,6 +104,14 @@ async def save_settings(request: Request, session: Session = Depends(get_session
             log.exception("Could not reconfigure Telegram")
 
     return RedirectResponse(app_url("/settings?msg=" + quote("Settings saved.")), status_code=303)
+
+
+@router.post("/ai/test")
+async def test_ai(request: Request, session: Session = Depends(get_session)):
+    from app.pipeline.ai_judge import test_connection
+
+    ok, message = await test_connection(get_setting(session))
+    return render(request, "partials/test_result.html", {"ok": ok, "result": message})
 
 
 @router.post("/telegram/test")

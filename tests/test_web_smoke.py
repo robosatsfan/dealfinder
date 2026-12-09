@@ -115,3 +115,13 @@ def test_weights_are_saved(client, session):
     assert row.scam_weights["contact_email"] == 12
     # Unmentioned keys keep their defaults.
     assert row.scam_weights["western_union"] == DEFAULT_SCAM_WEIGHTS["western_union"]
+
+
+def test_ai_connection_endpoint(client, monkeypatch):
+    async def fake_test(setting):
+        return True, "Model answered correctly."
+
+    monkeypatch.setattr("app.pipeline.ai_judge.test_connection", fake_test)
+    response = client.post("/settings/ai/test")
+    assert response.status_code == 200
+    assert "Model answered correctly" in response.text
