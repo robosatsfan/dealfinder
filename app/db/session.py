@@ -68,11 +68,17 @@ def init_db() -> None:
 
 
 def run_migrations() -> None:
+    """Run Alembic without depending on alembic.ini.
+
+    When installed with pip the package lives in site-packages and the project
+    root (and its alembic.ini) is not next to it. The migration directory is
+    shipped as package data, so configure Alembic entirely in code; the CLI
+    still uses alembic.ini when run from a checkout.
+    """
     from alembic import command
     from alembic.config import Config
 
-    root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(root / "alembic.ini"))
+    cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parent / "migrations"))
     cfg.set_main_option("sqlalchemy.url", get_settings().db_url)
     command.upgrade(cfg, "head")
