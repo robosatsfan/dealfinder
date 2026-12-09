@@ -4,25 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dealfinder"
-version = "0.1.0"
+version = "0.1.1"
 description = "Self-hosted deal hunter for German marketplaces with AI scoring and Telegram alerts"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "robosatsfan" }]
 dependencies = [
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.30",
-    "sqlmodel>=0.0.22",
-    "alembic>=1.13",
-    "httpx>=0.27",
-    "selectolax>=0.3.21",
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "sqlmodel>=0.0.22,<0.1",
+    "alembic>=1.13,<2",
+    "httpx>=0.27,<1",
+    "selectolax>=0.3.21,<2",
     "apscheduler>=3.10,<4",
     "python-telegram-bot>=21.6,<22",
-    "pydantic-settings>=2.4",
-    "jinja2>=3.1",
-    "python-multipart>=0.0.9",
-    "openai>=1.40",
+    "pydantic-settings>=2.4,<3",
+    "jinja2>=3.1,<4",
+    "python-multipart>=0.0.9,<1",
+    "openai>=1.40,<3",
 ]
 
 [project.optional-dependencies]

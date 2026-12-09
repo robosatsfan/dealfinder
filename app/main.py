@@ -23,6 +23,25 @@ log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "web" / "static"
 
 
+class _RootPathMiddleware:
+    """Set the ASGI root_path for sub-path installs.
+
+    FastAPI deprecated its `root_path` argument; doing it at the ASGI scope
+    level keeps `url_for` and Starlette routing correct and works whether or
+    not the reverse proxy strips the prefix.
+    """
+
+    def __init__(self, app, root_path: str) -> None:
+        self.app = app
+        self.root_path = root_path.rstrip("/")
+
+    async def __call__(self, scope, receive, send):
+        if self.root_path and scope["type"] in ("http", "websocket"):
+            scope = dict(scope)
+            scope["root_path"] = self.root_path
+        await self.app(scope, receive, send)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
@@ -62,12 +81,13 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="DealFinder",
-        version="0.1.0",
-        root_path=settings.root_path,
+        version="0.1.1",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
     )
+    if settings.root_path:
+        app.add_middleware(_RootPathMiddleware, root_path=settings.root_path)
 
     from app.web import api
 
