@@ -136,7 +136,8 @@
 
   <fieldset>
     <legend>Scam rule weights</legend>
-    <p class="small muted">Each triggered rule adds its points; 100 means “block immediately”. Tune after a week of real finds.</p>
+    <p class="small muted">Each triggered rule adds its points; 100 means “block immediately”. Tune after a week of real finds.
+      See <a href="{{ base }}/tuning">Rule tuning</a> for suggestions based on your ✅/🚩 feedback.</p>
     <div class="form-grid">
       {% for key, points in weights.items() %}
       <label>{{ weight_labels.get(key, key) }}

@@ -81,7 +81,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="DealFinder",
-        version="0.1.1",
+        version="0.1.2",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,

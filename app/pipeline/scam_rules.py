@@ -18,6 +18,28 @@ from app.sources.parsing import parse_since_date
 
 HARD_SCAM_SCORE = 80
 
+RULE_LABELS = {
+    "price_far_below_reference": "Price < 55 % of reference",
+    "price_way_below_reference": "Price < 40 % of reference",
+    "seller_new_account": "Seller account is new",
+    "seller_no_ratings": "Seller has no ratings",
+    "seller_single_listing": "Seller has a single listing",
+    "payment_paypal_friends": "“PayPal Freunde” in text",
+    "payment_bank_only": "Bank transfer only",
+    "contact_whatsapp": "WhatsApp contact",
+    "contact_email": "E-mail contact",
+    "contact_phone": "Phone number in text",
+    "story_abroad": "“I am abroad” story",
+    "story_shipping_agent": "Shipping agent / Spedition story",
+    "western_union": "Western Union / gift card",
+    "shipping_only_low_price": "Shipping only at a low price",
+    "single_or_stock_image": "Single or stock image",
+    "duplicate_description": "Same description under another seller",
+    "ebay_foreign_location": "eBay item located abroad",
+    "ebay_low_feedback": "eBay seller feedback < 95 %",
+    "seller_flagged": "Seller previously flagged",
+}
+
 PAYMENT_PATTERNS = {
     "payment_paypal_friends": re.compile(
         r"paypal\s*(?:freunde|friends)|freunde\s*(?:und|&)\s*familie|family\s*(?:and|&)\s*friends",

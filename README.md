@@ -121,6 +121,15 @@ Mode `both` means *both* gates must pass: the price must be at or below the
 limit **and** the AI deal score must reach the minimum. `ai` ignores the price
 gate, `price_limit` ignores the AI.
 
+## Price history and rule tuning
+
+- The 📈 button on a find opens a server-rendered SVG chart of every price seen
+  for the same product key, with the median line and the raw observations.
+- **Tuning** compares your manual feedback (✅ fine / 🚩 scam from Telegram or
+  the Finds page) with the rules that fired. Two or more consistent marks on a
+  rule produce a suggestion (“missed scams, raise the weight” or “false
+  positives, lower it”). Weights are never changed automatically.
+
 ## Reference prices
 
 Per search, at most once a week and at most three lookups per run:

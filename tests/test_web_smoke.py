@@ -125,3 +125,43 @@ def test_ai_connection_endpoint(client, monkeypatch):
     response = client.post("/settings/ai/test")
     assert response.status_code == 200
     assert "Model answered correctly" in response.text
+
+
+def test_tuning_and_history_pages(client, session):
+    from datetime import datetime, timedelta, timezone
+
+    from app.db.models import Evaluation, Listing, PriceHistory, Search
+
+    search = Search(name="S", query="rtx 4070", sources=["kleinanzeigen"])
+    session.add(search)
+    session.commit()
+    session.refresh(search)
+
+    listing = Listing(
+        search_id=search.id, source="kleinanzeigen", external_id="hist-1",
+        url="https://example.org/1", title="RTX 4070 Super", price=400,
+        product_key="rtx 4070 super", status="notified",
+    )
+    session.add(listing)
+    session.commit()
+    session.refresh(listing)
+
+    now = datetime.now(timezone.utc)
+    for index, price in enumerate([520, 500, 480, 460]):
+        session.add(PriceHistory(product_key="rtx 4070 super", source="kleinanzeigen",
+                                 condition="used", price=price,
+                                 observed_at=now - timedelta(days=4 - index)))
+    session.add(Evaluation(listing_id=listing.id, search_id=search.id, rule_scam_score=10,
+                           rule_reasons=[], rule_keys=["contact_phone"],
+                           decision="price", user_feedback="scam"))
+    session.commit()
+
+    page = client.get(f"/history?listing={listing.id}")
+    assert page.status_code == 200
+    assert "<svg" in page.text
+    assert "RTX 4070 Super" in page.text
+
+    page = client.get("/tuning")
+    assert page.status_code == 200
+    assert "contact_phone" in page.text
+    assert "reviewed" in page.text

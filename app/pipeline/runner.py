@@ -307,6 +307,7 @@ async def _evaluate(
         search_id=search.id,
         rule_scam_score=assessment.score,
         rule_reasons=assessment.reasons,
+        rule_keys=list(assessment.triggered),
         ai_deal_score=ai.deal_score if ai else None,
         ai_scam_risk=ai.scam_risk if ai else None,
         ai_reasoning=ai.reasoning if ai else None,

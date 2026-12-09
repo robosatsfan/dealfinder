@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from sqlmodel import Session
 
 from app.db.models import DEFAULT_SCAM_WEIGHTS, Setting, utcnow
+from app.pipeline.scam_rules import RULE_LABELS
 from app.db.session import get_session, get_setting
 from app.runtime import runtime
 from app.web.routes.helpers import app_url
@@ -32,7 +33,7 @@ def settings_page(request: Request, session: Session = Depends(get_session), msg
         {
             "row": row,
             "weights": weights,
-            "weight_labels": WEIGHT_LABELS,
+            "weight_labels": RULE_LABELS,
             "message": msg or None,
             "error": error or None,
         },
@@ -143,26 +144,3 @@ async def mute_from_ui(request: Request):
         runtime.update_settings(muted_until=datetime.now(timezone.utc) + timedelta(minutes=minutes))
         msg = f"Muted for {minutes} minutes."
     return RedirectResponse(app_url("/?msg=" + quote(msg)), status_code=303)
-
-
-WEIGHT_LABELS = {
-    "price_far_below_reference": "Price < 55 % of reference",
-    "price_way_below_reference": "Price < 40 % of reference",
-    "seller_new_account": "Seller account is new",
-    "seller_no_ratings": "Seller has no ratings",
-    "seller_single_listing": "Seller has a single listing",
-    "payment_paypal_friends": "“PayPal Freunde” in text",
-    "payment_bank_only": "Bank transfer only",
-    "contact_whatsapp": "WhatsApp contact",
-    "contact_email": "E-mail contact",
-    "contact_phone": "Phone number in text",
-    "story_abroad": "“I am abroad” story",
-    "story_shipping_agent": "Shipping agent / Spedition story",
-    "western_union": "Western Union / gift card",
-    "shipping_only_low_price": "Shipping only at a low price",
-    "single_or_stock_image": "Single or stock image",
-    "duplicate_description": "Same description under another seller",
-    "ebay_foreign_location": "eBay item located abroad",
-    "ebay_low_feedback": "eBay seller feedback < 95 %",
-    "seller_flagged": "Seller previously flagged",
-}

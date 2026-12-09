@@ -151,6 +151,9 @@ async def test_scam_listing_is_not_notified(session, search_row, monkeypatch):
     row = session.exec(select(ListingRow)).one()
     assert row.status == "scam"
     assert "scam" in (row.reason or "").lower()
+    evaluation = session.exec(select(Evaluation)).one()
+    assert "western_union" in evaluation.rule_keys
+    assert evaluation.rule_scam_score >= 80
 
 
 async def test_blocked_seller_filtered_before_details(session, search_row, monkeypatch):

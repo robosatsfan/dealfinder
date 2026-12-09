@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Price history · DealFinder{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ base }}/finds">← Finds</a></p>
+<h1 style="font-size:1.4rem">Price history</h1>
+
+{% if not key %}
+  <div class="toast">No product key given. Open this page from a find (📈 button).</div>
+{% else %}
+  <p class="small muted">
+    Product key <code>{{ key }}</code>
+    {% if listing %} · from <a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">{{ listing.title[:70] }}</a>{% endif %}
+    · last {{ days }} days · {{ count }} observation(s)
+  </p>
+
+  {% if chart %}
+  <div class="card-stat" style="padding:1rem">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" style="width:100%;height:auto" role="img"
+         aria-label="Price history for {{ key }}">
+      <polygon points="{{ chart.area }}" fill="var(--pico-primary-focus)" opacity="0.35"></polygon>
+      <polyline points="{{ chart.polyline }}" fill="none" stroke="var(--pico-primary)" stroke-width="2.5"
+                stroke-linejoin="round" stroke-linecap="round"></polyline>
+      {% if chart.median_y is not none %}
+      <line x1="{{ chart.plot_left }}" y1="{{ chart.median_y }}" x2="{{ chart.plot_right }}" y2="{{ chart.median_y }}"
+            stroke="#b33" stroke-width="1.2" stroke-dasharray="6 4"></line>
+      {% endif %}
+    </svg>
+    <div class="small muted" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+      <span>{{ chart.start|localtime("%d.%m.%Y") }} → {{ chart.end|localtime("%d.%m.%Y") }}</span>
+      <span>min {{ chart.min_price|money }} · max {{ chart.max_price|money }}
+        {% if chart.median is not none %} · <span style="color:#b33">median {{ chart.median|money }}</span>{% endif %}</span>
+    </div>
+  </div>
+  {% else %}
+    <div class="toast">Not enough data yet for this product key.</div>
+  {% endif %}
+
+  <section style="margin-top:1.5rem">
+    <h2 style="font-size:1.1rem">Observations</h2>
+    {% if rows %}
+    <div style="overflow-x:auto">
+    <table class="compact">
+      <thead><tr><th>When</th><th>Price</th><th>Source</th><th>Condition</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td class="small muted">{{ row.observed_at|localtime }}</td>
+          <td class="price">{{ row.price|money }}</td>
+          <td class="small">{{ row.source }}</td>
+          <td class="small">{{ row.condition or "—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="small muted">No observations in this window.</p>
+    {% endif %}
+  </section>
+
+  {% if related %}
+  <section style="margin-top:1.5rem">
+    <h2 style="font-size:1.1rem">Listings with this key</h2>
+    <ul class="small">
+      {% for item in related %}
+      <li><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title[:90] }}</a>
+        — {{ item.total_price|money(item.currency) }} <span class="muted">({{ item.first_seen|ago }}, {{ item.status }})</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

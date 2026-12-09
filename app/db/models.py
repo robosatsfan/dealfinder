@@ -141,6 +141,7 @@ class Evaluation(SQLModel, table=True):
 
     rule_scam_score: int = Field(default=0)
     rule_reasons: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    rule_keys: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=True))
 
     ai_deal_score: Optional[int] = None
     ai_scam_risk: Optional[int] = None

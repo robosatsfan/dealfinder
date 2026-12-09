@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Rule tuning · DealFinder{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+  <h1 style="font-size:1.45rem;margin:0">Rule tuning</h1>
+  <span style="flex:1"></span>
+  <form method="get" action="{{ base }}/tuning" style="display:flex;gap:.4rem;align-items:center;margin:0">
+    <select name="days" style="width:auto;margin:0">
+      {% for option in [30, 90, 180, 365] %}
+      <option value="{{ option }}" {{ 'selected' if option == days else '' }}>last {{ option }} days</option>
+      {% endfor %}
+    </select>
+    <button class="outline" style="margin:0">Show</button>
+  </form>
+</div>
+
+<p class="small muted">
+  Based on {{ report.reviewed }} reviewed find(s):
+  🚩 {{ report.feedback.get("scam", 0) }} marked scam ·
+  ✅ {{ report.feedback.get("ok", 0) }} confirmed fine ·
+  👀 {{ report.feedback.get("interested", 0) }} interested.
+  Mark finds in the Finds page or via the Telegram buttons; this page never changes weights automatically.
+</p>
+
+{% if report.suggestions %}
+<div class="toast" style="margin-bottom:1rem">
+  <strong>Suggestions</strong>
+  <ul style="margin:.4rem 0 0">
+    {% for suggestion in report.suggestions %}<li>{{ suggestion }}</li>{% endfor %}
+  </ul>
+  <div class="small muted" style="margin-top:.4rem">Apply changes in <a href="{{ base }}/settings">Settings → Scam rule weights</a>.</div>
+</div>
+{% elif report.reviewed == 0 %}
+<div class="toast" style="margin-bottom:1rem">
+  No feedback yet. Open <a href="{{ base }}/finds">Finds</a> and mark a few results as 🚩 scam or ✅ fine —
+  or use the buttons in Telegram. Two or more consistent marks per rule produce a suggestion.
+</div>
+{% else %}
+<div class="toast success" style="margin-bottom:1rem">No clear pattern yet — keep marking finds and check back later.</div>
+{% endif %}
+
+<section>
+  <h2 style="font-size:1.1rem">Rules that fired on reviewed finds</h2>
+  {% if report.stats %}
+  <div style="overflow-x:auto">
+  <table class="compact">
+    <thead>
+      <tr><th>Rule</th><th>Weight</th><th>Missed scams</th><th>False positives</th><th>Occurrences</th></tr>
+    </thead>
+    <tbody>
+    {% for stat in report.stats %}
+      <tr>
+        <td>{{ stat.label }} <div class="small muted">{{ stat.key }}</div></td>
+        <td>{{ stat.weight }}</td>
+        <td>{% if stat.missed_scams %}<span class="badge warn">{{ stat.missed_scams }}</span>{% else %}—{% endif %}</td>
+        <td>{% if stat.false_positives %}<span class="badge err">{{ stat.false_positives }}</span>{% else %}—{% endif %}</td>
+        <td class="muted">{{ stat.total }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small muted" style="margin-top:.6rem">
+    “Missed scams” = rules that fired on a listing you marked scam, but the total score did not stop it.
+    “False positives” = rules that contributed to a listing you marked fine despite a scam decision.
+  </p>
+  {% else %}
+  <p class="muted">Nothing reviewed yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

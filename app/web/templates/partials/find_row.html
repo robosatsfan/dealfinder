@@ -53,6 +53,10 @@
       <button class="outline secondary">🙈 Ignore</button>
     </form>
     {% endif %}
+    {% if listing.product_key %}
+    <a role="button" class="outline secondary" href="{{ base }}/history?listing={{ listing.id }}"
+       title="Price history">📈</a>
+    {% endif %}
     <a role="button" class="outline secondary" href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">Open ↗</a>
   </div>
 </article>
