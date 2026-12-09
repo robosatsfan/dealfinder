@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Searches · DealFinder{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+  <h1 style="font-size:1.5rem;margin:0">Searches</h1>
+  <span style="flex:1"></span>
+  <a role="button" href="{{ base }}/searches/new">+ New search</a>
+</div>
+
+<p class="small muted" style="margin-top:.5rem">
+  One row per saved search. “Run” performs a dry run: it fetches and evaluates,
+  but sends no Telegram alerts. Use it to tune filters before enabling.
+</p>
+
+<div id="run-result"></div>
+<span id="run-spinner" class="htmx-indicator small muted">running…</span>
+
+{% if searches %}
+<div style="overflow-x:auto;margin-top:1rem">
+<table class="compact">
+  <thead>
+    <tr>
+      <th>Search</th><th>Sources</th><th>Price / location</th><th>Schedule</th>
+      <th>Last run</th><th>State</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for search in searches %}
+    {% include "partials/search_row.html" %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="toast" style="margin-top:1rem">
+  No searches yet. <a href="{{ base }}/searches/new">Create the first one</a> — e.g.
+  <em>“RTX 4070”</em> with a max price and a 15-minute interval.
+</div>
+{% endif %}
+{% endblock %}

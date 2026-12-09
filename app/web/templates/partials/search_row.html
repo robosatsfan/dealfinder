@@ -1,0 +1,39 @@
+<tr id="search-{{ search.id }}">
+  <td>
+    <div><a href="{{ base }}/searches/{{ search.id }}/edit"><strong>{{ search.name }}</strong></a></div>
+    <div class="small muted">{{ search.query or "—" }}{% if search.include_list %} · +{{ search.include_list|join(", ") }}{% endif %}{% if search.exclude_list %} · −{{ search.exclude_list|join(", ") }}{% endif %}</div>
+    {% if search.last_error %}<div class="small" style="color:#a11">⚠ {{ search.last_error[:140] }}</div>{% endif %}
+  </td>
+  <td class="small">{{ search.sources|map("title")|join(", ") }}</td>
+  <td class="small">
+    {% if search.max_price or search.min_price %}{{ search.min_price|money if search.min_price else "0" }}–{{ search.max_price|money if search.max_price else "∞" }}<br>{% endif %}
+    {{ search.plz or "nationwide" }}{% if search.plz and search.radius_km %} ±{{ search.radius_km }} km{% endif %}
+  </td>
+  <td class="small">{{ search.interval_minutes }} min<br><span class="muted">{{ search.mode }}</span></td>
+  <td class="small">
+    {% if search.last_run_at %}{{ search.last_run_at|ago }}{% else %}<span class="muted">never</span>{% endif %}
+    {% if search.last_run_new %}<br><span class="muted">{{ search.last_run_new }} new</span>{% endif %}
+  </td>
+  <td>
+    {% if search.enabled %}<span class="badge ok">on</span>{% else %}<span class="badge muted">off</span>{% endif %}
+  </td>
+  <td>
+    <div class="row-actions">
+      <button class="outline" hx-post="{{ base }}/searches/{{ search.id }}/toggle"
+              hx-target="#search-{{ search.id }}" hx-swap="outerHTML"
+              title="{{ 'Pause' if search.enabled else 'Enable' }}">{{ '⏸' if search.enabled else '▶' }}</button>
+      <button class="outline" hx-post="{{ base }}/searches/{{ search.id }}/run"
+              hx-target="#run-result" hx-swap="innerHTML"
+              hx-indicator="#run-spinner"
+              title="Run once now (preview, no alerts)">▶︎ Run</button>
+      <a role="button" class="outline" href="{{ base }}/searches/{{ search.id }}/edit">Edit</a>
+      <form class="inline" method="post" action="{{ base }}/searches/{{ search.id }}/duplicate">
+        <button class="outline secondary" title="Duplicate">⧉</button>
+      </form>
+      <form class="inline" method="post" action="{{ base }}/searches/{{ search.id }}/delete"
+            onsubmit="return confirm('Delete this search? Finds are kept.')">
+        <button class="outline secondary" title="Delete">🗑</button>
+      </form>
+    </div>
+  </td>
+</tr>

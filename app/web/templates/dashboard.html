@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · DealFinder{% endblock %}
+{% block content %}
+
+<div class="grid-cards">
+  <div class="card-stat">
+    <div class="label">Searches</div>
+    <div class="value">{{ active_searches }} <span class="muted" style="font-size:.85rem;font-weight:400">/ {{ searches|length }} active</span></div>
+  </div>
+  <div class="card-stat">
+    <div class="label">New finds (24 h)</div>
+    <div class="value">{{ new_24h }}</div>
+  </div>
+  <div class="card-stat">
+    <div class="label">Notified (24 h)</div>
+    <div class="value">{{ notified_24h }}</div>
+  </div>
+  <div class="card-stat">
+    <div class="label">AI calls today</div>
+    <div class="value">{{ ai_calls }}{% if ai_cost %} <span class="muted" style="font-size:.8rem;font-weight:400">\${{ '%.2f'|format(ai_cost) }}</span>{% endif %}</div>
+  </div>
+  <div class="card-stat">
+    <div class="label">Alerts</div>
+    <div class="value" style="font-size:1.05rem">
+      {% if settings_row.paused %}<span class="badge err">paused</span>
+      {% elif muted %}<span class="badge warn">muted</span>
+      {% elif quiet %}<span class="badge warn">quiet hours</span>
+      {% elif settings_row.notify_enabled %}<span class="badge ok">on</span>
+      {% else %}<span class="badge muted">off</span>{% endif %}
+    </div>
+    <div class="small muted" style="margin-top:.35rem">
+      {% if muted %}until {{ settings_row.muted_until|localtime }}{% endif %}
+      {% if muted %}
+      <form method="post" action="{{ base }}/settings/mute" style="margin-top:.35rem">
+        <input type="hidden" name="minutes" value="0">
+        <button class="outline" style="padding:.15rem .5rem;font-size:.75rem">Unmute</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if not settings_row.telegram_enabled or not settings_row.telegram_token %}
+<p class="toast" style="margin-top:1rem">
+  👋 Telegram is not configured yet. Add your bot token and chat ID in
+  <a href="{{ base }}/settings">Settings</a> to receive alerts.
+</p>
+{% endif %}
+
+<section style="margin-top:1.5rem">
+  <h2 style="font-size:1.15rem">Source health</h2>
+  <div style="overflow-x:auto">
+  <table class="compact">
+    <thead><tr><th>Source</th><th>Last run</th><th>Last success</th><th>Result</th><th>Blocked until</th></tr></thead>
+    <tbody>
+    {% for sid, label in sources %}
+      {% set h = health.get(sid) %}
+      <tr>
+        <td>{{ label }}</td>
+        <td class="muted">{{ h.last_run_at|ago if h else "never" }}</td>
+        <td class="muted">{{ h.last_success_at|ago if h else "never" }}</td>
+        <td>
+          {% if not h or not h.last_run_at %}<span class="badge muted">not run</span>
+          {% elif h.consecutive_failures %}<span class="badge err">{{ h.consecutive_failures }} failures</span>
+          {% elif h.last_error %}<span class="badge warn">warning</span>
+          {% else %}<span class="badge ok">ok</span>{% endif %}
+          {% if h and h.last_found %}<span class="muted small">· {{ h.last_found }} found</span>{% endif %}
+        </td>
+        <td>{% if h and h.blocked_until %}<span class="badge warn">{{ h.blocked_until|localtime }}</span> <span class="small muted">{{ h.blocked_reason or "" }}</span>{% else %}—{% endif %}</td>
+      </tr>
+      {% if h and h.last_error %}
+      <tr><td colspan="5" class="small muted">↳ {{ h.last_error[:300] }}</td></tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section style="margin-top:1.5rem">
+  <h2 style="font-size:1.15rem">Latest finds</h2>
+  {% if recent %}
+  <div style="overflow-x:auto">
+  <table class="compact">
+    <thead><tr><th>Found</th><th>Title</th><th>Price</th><th>Scores</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for listing in recent %}
+      {% set ev = evals.get(listing.id) %}
+      <tr>
+        <td class="muted small">{{ listing.first_seen|ago }}</td>
+        <td><a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">{{ listing.title[:80] }}</a>
+          <div class="small muted">{{ source_labels.get(listing.source, listing.source) }} · {{ listing.location or "" }}</div></td>
+        <td class="price">{{ listing.total_price|money(listing.currency) }}</td>
+        <td class="small">
+          {% if ev %}
+            {% if ev.ai_deal_score is not none %}<span class="score-pill">🎯 {{ ev.ai_deal_score }}</span>{% endif %}
+            <span class="score-pill">🚩 {{ ev.ai_scam_risk if ev.ai_scam_risk is not none else ev.rule_scam_score }}</span>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td><span class="badge {{ 'ok' if listing.status == 'notified' else 'warn' if listing.status == 'new' else 'err' if listing.status == 'scam' else 'muted' }}">{{ listing.status }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small"><a href="{{ base }}/finds">All finds →</a></p>
+  {% else %}
+  <p class="muted">Nothing yet. Create a <a href="{{ base }}/searches/new">search</a>; the scheduler will pick it up.</p>
+  {% endif %}
+</section>
+
+{% if errors %}
+<section style="margin-top:1.5rem">
+  <h2 style="font-size:1.15rem">Recent issues</h2>
+  <ul class="small">
+    {% for e in errors %}
+    <li><span class="badge {{ 'err' if e.level == 'ERROR' else 'warn' }}">{{ e.level }}</span>
+      {{ e.source }} · {{ e.message[:200] }} <span class="muted">({{ e.ts|ago }})</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section style="margin-top:1.5rem">
+  <h2 style="font-size:1.15rem">Searches</h2>
+  {% if searches %}
+  <table class="compact">
+    <thead><tr><th>Name</th><th>Query</th><th>Every</th><th>Mode</th><th>Last run</th></tr></thead>
+    <tbody>
+    {% for s in searches %}
+      <tr>
+        <td><a href="{{ base }}/searches/{{ s.id }}/edit">{{ s.name }}</a> {% if not s.enabled %}<span class="badge muted">paused</span>{% endif %}</td>
+        <td class="muted">{{ s.query }}</td>
+        <td>{{ s.interval_minutes }} min</td>
+        <td class="small">{{ s.mode }}</td>
+        <td class="small muted">{{ s.last_run_at|ago }}{% if s.last_status == 'error' %} <span class="badge err">error</span>{% elif s.last_status == 'blocked' %} <span class="badge warn">blocked</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No searches yet.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}DealFinder{% endblock %}</title>
+  <link rel="stylesheet" href="{{ base }}/static/pico.min.css">
+  <link rel="stylesheet" href="{{ base }}/static/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+</head>
+<body>
+<main class="container">
+  <nav class="top">
+    <a class="brand" href="{{ base }}/">🎯 DealFinder</a>
+    {% set path = request.url.path %}
+    <a href="{{ base }}/" class="{{ 'active' if path == base ~ '/' or path == base or path == base ~ '' else '' }}">Dashboard</a>
+    <a href="{{ base }}/searches" class="{{ 'active' if path.startswith(base ~ '/searches') else '' }}">Searches</a>
+    <a href="{{ base }}/finds" class="{{ 'active' if path.startswith(base ~ '/finds') else '' }}">Finds</a>
+    <a href="{{ base }}/settings" class="{{ 'active' if path.startswith(base ~ '/settings') else '' }}">Settings</a>
+    <a href="{{ base }}/logs" class="{{ 'active' if path.startswith(base ~ '/logs') else '' }}">Logs</a>
+    <span class="spacer"></span>
+    {% if settings_row.paused %}<span class="badge err">paused</span>
+    {% elif muted %}<span class="badge warn">muted</span>
+    {% elif quiet %}<span class="badge warn">quiet hours</span>
+    {% else %}<span class="badge ok">active</span>{% endif %}
+    <button class="outline secondary" style="padding:.2rem .6rem;font-size:.8rem" onclick="toggleTheme()" title="Toggle theme">◐</button>
+  </nav>
+
+  {% if message %}<div class="toast success">{{ message }}</div>{% endif %}
+  {% if error %}<div class="toast error">{{ error }}</div>{% endif %}
+
+  {% block content %}{% endblock %}
+</main>
+<script src="{{ base }}/static/htmx.min.js"></script>
+<script>
+  function toggleTheme() {
+    const root = document.documentElement;
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    localStorage.setItem('df-theme', next);
+  }
+  (function () {
+    const saved = localStorage.getItem('df-theme');
+    if (saved) document.documentElement.dataset.theme = saved;
+    else if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.dataset.theme = 'dark';
+  })();
+</script>
+</body>
+</html>

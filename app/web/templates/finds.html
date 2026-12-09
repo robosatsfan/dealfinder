@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Finds · DealFinder{% endblock %}
+{% block content %}
+<h1 style="font-size:1.5rem">Finds</h1>
+
+<form method="get" action="{{ base }}/finds" class="form-grid" style="align-items:end;margin-bottom:1rem">
+  <label>Status
+    <select name="status">
+      <option value="">All</option>
+      {% for st in statuses %}<option value="{{ st }}" {{ 'selected' if st == status else '' }}>{{ st }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Source
+    <select name="source">
+      <option value="">All</option>
+      {% for src in sources %}<option value="{{ src }}" {{ 'selected' if src == source else '' }}>{{ src }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Search
+    <select name="search_id">
+      <option value="">All</option>
+      {% for sid, s in searches.items() %}<option value="{{ sid }}" {{ 'selected' if search_id == sid else '' }}>{{ s.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Title contains
+    <input name="q" value="{{ q }}" placeholder="rtx">
+  </label>
+  <div><button type="submit">Filter</button></div>
+</form>
+
+{% if listings %}
+  {% for listing in listings %}
+    {% set ev = evals.get(listing.id) %}
+    {% include "partials/find_row.html" %}
+  {% endfor %}
+
+  <div class="row-actions" style="margin-top:1rem">
+    {% if page > 1 %}<a role="button" class="outline" href="{{ base }}/finds?page={{ page - 1 }}&status={{ status }}&source={{ source }}&q={{ q }}">← Newer</a>{% endif %}
+    {% if has_next %}<a role="button" class="outline" href="{{ base }}/finds?page={{ page + 1 }}&status={{ status }}&source={{ source }}&q={{ q }}">Older →</a>{% endif %}
+  </div>
+{% else %}
+  <p class="muted">No finds match this filter.</p>
+{% endif %}
+{% endblock %}

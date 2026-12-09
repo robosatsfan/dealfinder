@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Logs · DealFinder{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+  <h1 style="font-size:1.5rem;margin:0">Logs</h1>
+  <span style="flex:1"></span>
+  <form method="get" action="{{ base }}/logs" style="display:flex;gap:.5rem;align-items:center;margin:0">
+    <select name="level" style="width:auto;margin:0">
+      <option value="">All levels</option>
+      {% for lv in levels %}<option value="{{ lv }}" {{ 'selected' if lv == level else '' }}>{{ lv }}</option>{% endfor %}
+    </select>
+    <button class="outline" style="margin:0">Show</button>
+  </form>
+</div>
+
+<p class="small muted">Newest first, {{ rows|length }} entries. The file log lives in <code>data/dealfinder.log</code>.</p>
+
+<div style="overflow-x:auto">
+<table class="compact">
+  <thead><tr><th style="width:9rem">Time</th><th style="width:5.5rem">Level</th><th style="width:9rem">Source</th><th>Message</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td class="small muted" style="white-space:nowrap">{{ row.ts|localtime("%d.%m. %H:%M:%S") }}</td>
+      <td><span class="badge {{ 'err' if row.level == 'ERROR' else 'warn' if row.level == 'WARNING' else 'muted' }}">{{ row.level }}</span></td>
+      <td class="small">{{ row.source }}</td>
+      <td class="small">{{ row.message }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="muted">No log entries.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

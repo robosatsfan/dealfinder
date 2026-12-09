@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% set s = search %}
+{% block title %}{{ title }} · DealFinder{% endblock %}
+{% block content %}
+<h1 style="font-size:1.5rem">{{ title }}</h1>
+
+<form method="post" action="{{ base }}/searches{% if s %}/{{ s.id }}{% endif %}">
+
+  <fieldset>
+    <legend>Basics</legend>
+    <div class="form-grid">
+      <label>Name
+        <input name="name" value="{{ s.name if s else '' }}" placeholder="Cheap RTX 4070" required>
+      </label>
+      <label>Enabled
+        <select name="enabled">
+          <option value="on" {{ 'selected' if (s.enabled if s else true) else '' }}>Yes</option>
+          <option value="" {{ 'selected' if s and not s.enabled else '' }}>No (save paused)</option>
+        </select>
+      </label>
+    </div>
+    <label>Search query
+      <input name="query" value="{{ s.query if s else '' }}" placeholder="rtx 4070" required>
+      <small class="muted">Keywords as you would type them into the marketplace search.</small>
+    </label>
+    <div class="form-grid">
+      <label>Include keywords <small class="muted">(any of)</small>
+        <input name="include_keywords" value="{{ s.include_keywords if s else '' }}" placeholder="super, ti, 12gb">
+      </label>
+      <label>Exclude keywords <small class="muted">(none of)</small>
+        <input name="exclude_keywords" value="{{ s.exclude_keywords if s else '' }}" placeholder="defekt, mining, reparatur">
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Sources</legend>
+    <div class="form-grid">
+      {% for sid, label in sources %}
+      <label>
+        <input type="checkbox" name="sources" value="{{ sid }}"
+          {{ 'checked' if (s and sid in (s.sources or [])) or (not s and sid == 'kleinanzeigen') else '' }}>
+        {{ label }}
+      </label>
+      {% endfor %}
+    </div>
+    <small class="muted">eBay needs API keys in Settings; mydealz/Geizhals/shop arrive in a later milestone.</small>
+  </fieldset>
+
+  <fieldset>
+    <legend>Hard filters</legend>
+    <div class="form-grid">
+      <label>Min price (€)
+        <input name="min_price" type="number" step="0.01" min="0" value="{{ s.min_price if s and s.min_price is not none else '' }}" placeholder="e.g. 200">
+      </label>
+      <label>Max price (€)
+        <input name="max_price" type="number" step="0.01" min="0" value="{{ s.max_price if s and s.max_price is not none else '' }}" placeholder="e.g. 450">
+      </label>
+      <label>Condition
+        <select name="condition">
+          {% for value, label in [("any", "Any"), ("new", "New"), ("used", "Used")] %}
+          <option value="{{ value }}" {{ 'selected' if (s.condition if s else 'any') == value else '' }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label>Postal code (optional)
+        <input name="plz" value="{{ (s.plz or '') if s else '' }}" placeholder="10115" maxlength="5" inputmode="numeric">
+      </label>
+      <label>Radius (km)
+        <input name="radius_km" type="number" min="0" max="500" value="{{ (s.radius_km or '') if s else '' }}" placeholder="nationwide">
+      </label>
+      <label>
+        <input type="checkbox" name="shipping_ok" {{ 'checked' if (s.shipping_ok if s else true) else '' }}>
+        Shipping offers OK
+      </label>
+      <label>
+        <input type="checkbox" name="pickup_ok" {{ 'checked' if (s.pickup_ok if s else true) else '' }}>
+        Pickup-only OK
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Schedule &amp; decision</legend>
+    <div class="form-grid">
+      <label>Interval (minutes)
+        <input name="interval_minutes" type="number" min="5" max="1440" value="{{ s.interval_minutes if s else 15 }}">
+        <small class="muted">Minimum 5 minutes. Jitter is added automatically.</small>
+      </label>
+      <label>Mode
+        <select name="mode">
+          {% for value, label in [("price_limit", "Price limit"), ("ai", "AI judge"), ("both", "Price limit + AI")] %}
+          <option value="{{ value }}" {{ 'selected' if (s.mode if s else 'price_limit') == value else '' }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Min AI deal score
+        <input name="min_deal_score" type="number" min="0" max="100" value="{{ s.min_deal_score if s else 60 }}">
+      </label>
+      <label>Max scam risk
+        <input name="max_scam_risk" type="number" min="0" max="100" value="{{ s.max_scam_risk if s else 50 }}">
+        <small class="muted">Heuristic score above this is dropped before AI.</small>
+      </label>
+    </div>
+    <label>AI hint (free text)
+      <textarea name="ai_hint" rows="2" placeholder="RTX 4070 or better, no mining cards, prefer 12 GB">{{ s.ai_hint if s else '' }}</textarea>
+    </label>
+  </fieldset>
+
+  <div style="display:flex;gap:.75rem">
+    <button type="submit">{{ 'Save changes' if s else 'Create search' }}</button>
+    <a role="button" class="secondary outline" href="{{ base }}/searches">Cancel</a>
+  </div>
+</form>
+
+{% if s %}
+<div style="margin-top:2rem">
+  <h2 style="font-size:1.05rem">Danger zone</h2>
+  <form method="post" action="{{ base }}/searches/{{ s.id }}/delete"
+        onsubmit="return confirm('Delete this search? Finds are kept.')">
+    <button class="outline secondary">Delete search</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
