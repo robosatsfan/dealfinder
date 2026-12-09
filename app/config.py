@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     root_path: str = ""
     log_level: str = "INFO"
     timezone: str = "Europe/Berlin"
+    log_to_file: bool = True
     # Tests and one-off CLI commands turn this off.
     background_tasks: bool = True
 
@@ -60,10 +61,11 @@ def configure_logging(settings: Settings | None = None) -> None:
     level = getattr(logging, settings.log_level.upper(), logging.INFO)
     fmt = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
     handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
-    try:
-        handlers.append(logging.FileHandler(settings.log_path, encoding="utf-8"))
-    except OSError:
-        pass
+    if settings.log_to_file:
+        try:
+            handlers.append(logging.FileHandler(settings.log_path, encoding="utf-8"))
+        except OSError:
+            pass
     logging.basicConfig(level=level, format=fmt, handlers=handlers, force=True)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("apscheduler").setLevel(logging.WARNING)
