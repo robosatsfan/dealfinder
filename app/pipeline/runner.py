@@ -24,7 +24,7 @@ from app.db.models import (
     SourceHealth,
 )
 from app.db.session import get_engine
-from app.logdb import log_event, log_exception
+from app.logdb import flush_pending_logs, log_event, log_exception
 from app.pipeline.decide import decide
 from app.pipeline.filters import hard_filter
 from app.pipeline.normalize import description_hash, product_key
@@ -370,6 +370,10 @@ async def _evaluate(
 
 async def run_search(search_id: int, *, notify: bool = True, trigger: str = "schedule") -> RunResult:
     started = time.monotonic()
+    from app.util import ensure_seller_hash_salt
+
+    # Create the salt before this run takes SQLite's write lock.
+    ensure_seller_hash_salt()
     with Session(get_engine(), expire_on_commit=False) as session:
         search = session.get(Search, search_id)
         result = RunResult(search_id=search_id, trigger=trigger, dry_run=not notify)
@@ -412,9 +416,12 @@ async def run_search(search_id: int, *, notify: bool = True, trigger: str = "sch
     # This also applies to a dry run: the lookup really happened.
     from app.sources.facebook_apify import flush_apify_usage
     from app.sources.geo import flush_geo_cache
+    from app.util import flush_seller_salt
 
     flush_geo_cache()
     flush_apify_usage()
+    flush_seller_salt()
+    flush_pending_logs()
     return result
 
 

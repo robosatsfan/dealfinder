@@ -19,6 +19,7 @@ from app import __version__
 from app.config import configure_logging, get_settings
 from app.db.session import init_db
 from app.runtime import runtime
+from app.util import ensure_seller_hash_salt
 
 log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "web" / "static"
@@ -49,6 +50,7 @@ async def lifespan(app: FastAPI):
     configure_logging(settings)
     init_db()
     runtime.refresh_settings()
+    ensure_seller_hash_salt()
     log.info("DealFinder starting (data=%s, background=%s)", settings.data_dir, settings.background_tasks)
 
     if settings.background_tasks:

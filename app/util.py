@@ -13,6 +13,10 @@ from app.config import get_settings
 
 log = logging.getLogger("dealfinder")
 
+# Salt generated during a search run is kept here until the run releases
+# SQLite's write lock (see flush_seller_salt).
+_pending_salt: str | None = None
+
 
 def tz() -> ZoneInfo:
     try:
@@ -52,12 +56,68 @@ def human_ago(value: datetime | None) -> str:
     return f"{seconds // 86400} d ago"
 
 
+def ensure_seller_hash_salt() -> str:
+    """Create and persist the install-specific seller hash salt if missing.
+
+    Call this outside a search run: writing settings opens a second SQLite
+    connection, which cannot commit while the run holds the write lock.
+    """
+    global _pending_salt
+    from app.runtime import runtime
+
+    salt = (runtime.settings.seller_hash_salt or "").strip()
+    if salt:
+        return salt
+    if not _pending_salt:
+        _pending_salt = secrets.token_hex(32)
+    salt = _pending_salt
+    if runtime.run_locks:
+        # Another run is active; queue it for the flush after that run.
+        return salt
+    try:
+        runtime.update_settings(seller_hash_salt=salt)
+    except Exception:
+        log.warning("Could not persist seller hash salt yet; will retry after the run", exc_info=True)
+        return salt
+    _pending_salt = None
+    return salt
+
+
+def flush_seller_salt() -> None:
+    """Persist a salt generated during a run. Never raises."""
+    global _pending_salt
+    if not _pending_salt:
+        return
+    from app.db.models import utcnow
+    from app.db.session import get_setting, session_scope
+    from app.runtime import runtime
+
+    salt = _pending_salt
+    try:
+        with session_scope() as session:
+            row = get_setting(session)
+            current = (row.seller_hash_salt or "").strip()
+            if current:
+                # Another run persisted one first; keep hashes consistent.
+                salt = current
+            else:
+                row.seller_hash_salt = salt
+                row.updated_at = utcnow()
+                session.add(row)
+        runtime.settings.seller_hash_salt = salt
+        _pending_salt = None
+    except Exception:
+        log.warning("Could not persist seller hash salt", exc_info=True)
+
+
 def hash_seller_id(source: str, raw_id: str | None) -> str | None:
     """Pseudonymise an external seller id with an install-specific salt.
 
     Facebook seller ids are not public handles we may store verbatim; the hash
     is enough to block a seller and to spot the same seller across listings.
+    Never writes to the database: this runs while a search holds the write lock.
     """
+    global _pending_salt
     raw_id = (raw_id or "").strip()
     if not raw_id:
         return None
@@ -65,8 +125,10 @@ def hash_seller_id(source: str, raw_id: str | None) -> str | None:
 
     salt = (runtime.settings.seller_hash_salt or "").strip()
     if not salt:
-        salt = secrets.token_hex(32)
-        runtime.update_settings(seller_hash_salt=salt)
+        salt = _pending_salt or secrets.token_hex(32)
+        _pending_salt = salt
+        # In-memory only; run_search() persists it once the run has finished.
+        runtime.settings.seller_hash_salt = salt
     digest = hashlib.sha256(f"{source}:{raw_id}:{salt}".encode("utf-8")).hexdigest()
     return digest
 

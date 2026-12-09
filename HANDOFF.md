@@ -7,10 +7,10 @@ contains no secrets.
 
 | Repo | URL | Version |
 |---|---|---|
-| App | https://github.com/robosatsfan/dealfinder | tag `v0.1.7` |
-| YunoHost package | https://github.com/robosatsfan/dealfinder_ynh | `0.1.7~ynh1` |
+| App | https://github.com/robosatsfan/dealfinder | tag `v0.1.8` |
+| YunoHost package | https://github.com/robosatsfan/dealfinder_ynh | `0.1.8~ynh1` |
 
-- 168 tests pass (`pytest -q`).
+- 172 tests pass (`pytest -q`).
 - The package pins the app's GitHub tag tarball + SHA-256; upgrading the app
   means a new tag, then bumping `manifest.toml` in the package.
 - The app repo `main` may contain commits after the pinned tag (e.g. this file);
@@ -72,6 +72,11 @@ Deployment paths on the Pi:
   old `data/` ignore rule also matched `app/data/`, so v0.1.6 could not resolve
   any postal code) and queue Facebook geo/Apify cache writes until after the run
   instead of writing through a second SQLite connection ("database is locked").
+- `v0.1.8`: create the seller hash salt at startup and before a run, never from
+  inside it (the v0.1.7 Pi failed every Facebook run with
+  `UPDATE settings ... database is locked`). `log_event()` calls without a
+  session are queued while a run is active and written after the run releases
+  the lock.
 
 ## Known issues / deliberate choices
 
