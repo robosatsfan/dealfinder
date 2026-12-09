@@ -19,7 +19,7 @@ import httpx
 
 from app.db.models import Setting
 from app.pipeline.normalize import matches_product
-from app.sources.base import SourceError
+from app.sources.base import Listing, Seller, Source, SourceError
 
 log = logging.getLogger(__name__)
 
@@ -183,13 +183,206 @@ def median(values: list[float]) -> float | None:
     return round(statistics.median(values), 2) if values else None
 
 
-class EbaySource:
-    """Full eBay search source (milestone 5). Reference lookup is above."""
+# --------------------------------------------------------------------------
+# source (milestone 5)
+# --------------------------------------------------------------------------
 
+CONDITION_IDS_NEW = "1000|1500"
+CONDITION_IDS_USED = "3000|4000|5000|6000|7000"
+
+
+def build_filters(query) -> str:
+    filters = ["buyingOptions:{FIXED_PRICE|AUCTION}", "priceCurrency:EUR"]
+    if query.condition == "new":
+        filters.append(f"conditionIds:{{{CONDITION_IDS_NEW}}}")
+    elif query.condition == "used":
+        filters.append(f"conditionIds:{{{CONDITION_IDS_USED}}}")
+    if query.min_price is not None or query.max_price is not None:
+        low = f"{query.min_price:g}" if query.min_price is not None else ""
+        high = f"{query.max_price:g}" if query.max_price is not None else ""
+        filters.append(f"price:[{low}..{high}]")
+    return ",".join(filters)
+
+
+def _condition(item) -> str | None:
+    from app.sources.parsing import parse_condition
+
+    raw = str(item.get("condition") or "")
+    mapped = parse_condition(raw)
+    if mapped:
+        return mapped
+    try:
+        condition_id = int(item.get("conditionId") or 0)
+    except (TypeError, ValueError):
+        return None
+    if condition_id == 1000:
+        return "new"
+    if condition_id == 1500:
+        return "new"
+    if condition_id >= 2000:
+        return "used"
+    return None
+
+
+def _money(value) -> float | None:
+    try:
+        return round(float(value), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_items(payload: dict) -> list[Listing]:
+    listings: list[Listing] = []
+    seen: set[str] = set()
+    for item in payload.get("itemSummaries") or []:
+        external_id = str(item.get("legacyItemId") or item.get("itemId") or "")
+        if not external_id or external_id in seen:
+            continue
+        seen.add(external_id)
+        title = str(item.get("title") or "").strip()
+        url = str(item.get("itemWebUrl") or "")
+        if not title or not url:
+            continue
+
+        auction = "AUCTION" in (item.get("buyingOptions") or [])
+        price_block = item.get("currentBidPrice") if auction else item.get("price")
+        price = _money((price_block or {}).get("value"))
+        if price is None:
+            continue
+        currency = str((price_block or {}).get("currency") or "EUR")
+
+        shipping_price = None
+        shipping_options = item.get("shippingOptions") or []
+        if shipping_options:
+            shipping = shipping_options[0]
+            if shipping.get("shippingCostType") != "CALCULATED":
+                shipping_price = _money((shipping.get("shippingCost") or {}).get("value"))
+
+        location = item.get("itemLocation") or {}
+        located = " ".join(
+            str(x) for x in (location.get("postalCode"), location.get("city"), location.get("country")) if x
+        ).strip()
+        country = str(location.get("country") or "")
+
+        seller_block = item.get("seller") or {}
+        feedback_percent = _money(seller_block.get("feedbackPercentage"))
+        try:
+            feedback_score = int(seller_block.get("feedbackScore") or 0)
+        except (TypeError, ValueError):
+            feedback_score = 0
+        seller_name = str(seller_block.get("username") or "")
+
+        image = str((item.get("image") or {}).get("imageUrl") or "")
+        images = [image] if image else []
+        for extra in item.get("additionalImages") or []:
+            value = str(extra.get("imageUrl") or "")
+            if value and value not in images:
+                images.append(value)
+
+        listings.append(
+            Listing(
+                source="ebay",
+                external_id=external_id,
+                url=url,
+                title=title[:200],
+                price=price,
+                shipping_price=shipping_price,
+                currency=currency,
+                location=located or None,
+                condition=_condition(item),
+                description=None,
+                image_url=image or None,
+                images=images,
+                seller=Seller(
+                    id=seller_name or None,
+                    name=seller_name or None,
+                    rating_count=feedback_score,
+                    rating_avg=feedback_percent,
+                ),
+                posted_at=None,
+                extra={
+                    "auction": auction,
+                    "location_country": country,
+                    "feedback_percent": feedback_percent,
+                    "feedback_score": feedback_score,
+                    "rest_item_id": str(item.get("itemId") or ""),
+                    "buying_options": item.get("buyingOptions") or [],
+                    "shipping_available": shipping_price is not None,
+                    "card_text": title,
+                },
+            )
+        )
+    return listings
+
+
+async def get_item(settings: Setting, item_id: str) -> dict:
+    from urllib.parse import quote
+
+    token = await get_token(settings)
+    url = f"https://api.ebay.com/buy/browse/v1/item/{quote(item_id, safe='')}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE,
+        "Accept-Language": "de-DE",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=25) as client:
+            response = await client.get(url, headers=headers)
+    except httpx.HTTPError as exc:
+        raise SourceError(f"eBay: network error ({exc.__class__.__name__})") from exc
+    if response.status_code == 404:
+        raise SourceError("eBay: item not found")
+    if response.status_code != 200:
+        raise SourceError(f"eBay item request failed with HTTP {response.status_code}")
+    return response.json()
+
+
+class EbaySource(Source):
     name = "ebay"
     label = "eBay.de (API)"
 
-    async def search(self, query):
-        from app.sources.base import SourceError
+    async def search(self, query) -> list[Listing]:
+        from app.runtime import runtime
 
-        raise SourceError("The eBay source arrives in milestone 5; the API client already works for reference prices.")
+        setting = runtime.settings
+        if not configured(setting):
+            raise SourceError("eBay: add App ID and Cert ID in Settings first")
+        payload = await browse_search(
+            setting,
+            q=query.query,
+            limit=min(50, max(1, query.limit)),
+            filters=build_filters(query),
+            sort="newlyListed",
+        )
+        listings = parse_items(payload)
+        log.info("eBay: %s listings for %r", len(listings), query.query)
+        return listings
+
+    async def fetch_details(self, listing: Listing) -> Listing:
+        from dataclasses import replace
+
+        from app.runtime import runtime
+
+        rest_id = listing.extra.get("rest_item_id")
+        if not rest_id:
+            return listing
+        item = await get_item(runtime.settings, str(rest_id))
+        description = str(item.get("description") or "")
+        if description:
+            from selectolax.lexbor import LexborHTMLParser
+
+            description = " ".join(
+                LexborHTMLParser(description).text(separator="\n", strip=True).splitlines()
+            )
+        images = list(listing.images)
+        for extra in item.get("additionalImages") or []:
+            value = str(extra.get("imageUrl") or "")
+            if value and value not in images:
+                images.append(value)
+        return replace(
+            listing,
+            description=description[:6000] or listing.description,
+            images=images or listing.images,
+            image_url=listing.image_url or (images[0] if images else None),
+            extra={**listing.extra, "details_fetched": True},
+        )

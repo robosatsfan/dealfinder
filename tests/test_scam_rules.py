@@ -125,3 +125,11 @@ def test_used_median_beats_new_price():
     assessment = evaluate(make_listing(price=200), ScamContext(median_price=600, new_price=2000))
     assert "price_way_below_reference" in keys(assessment)
     assert "used-market median" in " ".join(assessment.reasons)
+
+
+def test_shop_deals_skip_classified_rules():
+    deal = evaluate(
+        make_listing(source="mydealz", price=99, images=[], description="nur PayPal Freunde, WhatsApp"),
+        ScamContext(new_price=1000, median_price=900),
+    )
+    assert deal.score == 0

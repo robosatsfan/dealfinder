@@ -126,10 +126,7 @@ async def fetch_offers(query: str) -> list[AmazonOffer]:
         raise SourceError(f"Amazon: {exc}") from exc
     if _looks_blocked(html):
         raise SourceError("Amazon served a captcha/consent page")
-    offers = parse_search_page(html)
-    if not offers:
-        raise SourceError("Amazon returned no parseable results")
-    return offers
+    return parse_search_page(html)
 
 
 async def reference_prices(query: str) -> tuple[float, str, int] | None:

@@ -1,0 +1,53 @@
+{
+  "href": "https://api.ebay.com/buy/browse/v1/item_summary/search?q=rtx+4070&limit=50",
+  "total": 4,
+  "limit": 50,
+  "offset": 0,
+  "itemSummaries": [
+    {
+      "itemId": "v1|111111111111|0",
+      "legacyItemId": "111111111111",
+      "title": "ASUS Dual GeForce RTX 4070 SUPER OC Edition 12GB GDDR6X",
+      "itemWebUrl": "https://www.ebay.de/itm/111111111111",
+      "price": {"value": "450.00", "currency": "EUR"},
+      "condition": "Neu",
+      "conditionId": "1000",
+      "buyingOptions": ["FIXED_PRICE"],
+      "shippingOptions": [
+        {"shippingCost": {"value": "5.99", "currency": "EUR"}, "shippingCostType": "FLAT"}
+      ],
+      "itemLocation": {"postalCode": "10115", "city": "Berlin", "country": "DE"},
+      "seller": {"username": "techdealer_de", "feedbackPercentage": "99.5", "feedbackScore": 1204},
+      "image": {"imageUrl": "https://i.ebayimg.com/images/g/aaa/s-l500.jpg"},
+      "additionalImages": [{"imageUrl": "https://i.ebayimg.com/images/g/bbb/s-l500.jpg"}]
+    },
+    {
+      "itemId": "v1|222222222222|0",
+      "legacyItemId": "222222222222",
+      "title": "Gigabyte GeForce RTX 4070 Windforce OC 12G gebraucht",
+      "itemWebUrl": "https://www.ebay.de/itm/222222222222",
+      "currentBidPrice": {"value": "300.00", "currency": "EUR"},
+      "condition": "Gebraucht",
+      "conditionId": "3000",
+      "buyingOptions": ["AUCTION"],
+      "itemLocation": {"postalCode": "00-001", "city": "Warschau", "country": "PL"},
+      "seller": {"username": "cheap_parts_pl", "feedbackPercentage": "90.0", "feedbackScore": 4},
+      "image": {"imageUrl": "https://i.ebayimg.com/images/g/ccc/s-l500.jpg"}
+    },
+    {
+      "itemId": "v1|333333333333|0",
+      "legacyItemId": "333333333333",
+      "title": "RTX 4070 ohne Preisangabe",
+      "itemWebUrl": "https://www.ebay.de/itm/333333333333",
+      "condition": "Neu",
+      "conditionId": "1000"
+    },
+    {
+      "itemId": "v1|111111111111|0",
+      "legacyItemId": "111111111111",
+      "title": "Duplicate must be ignored",
+      "itemWebUrl": "https://www.ebay.de/itm/111111111111",
+      "price": {"value": "1.00", "currency": "EUR"}
+    }
+  ]
+}

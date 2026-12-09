@@ -44,7 +44,11 @@
       </label>
       {% endfor %}
     </div>
-    <small class="muted">Only Kleinanzeigen is implemented so far; eBay, mydealz, Geizhals and the shop watcher arrive in later milestones.</small>
+    <small class="muted">
+      eBay needs App ID + Cert ID in Settings. mydealz filters its public RSS feed by your query.
+      Shop mode: put one or more product URLs into the query field. Geizhals is unreachable
+      (Cloudflare) and kept for later; reference prices come from the chain in Settings.
+    </small>
   </fieldset>
 
   <fieldset>

@@ -70,11 +70,22 @@ the seller), **⏸ Pause search**, **🔕 1h / 8h / 24h**. Bot commands:
 `/status`, `/mute 8h`, `/unmute`, `/pause`, `/resume`. Quiet hours and
 drop-vs-digest behaviour live in **Settings → Notifications**.
 
-What a first run can and cannot do without an AI key: it fetches Kleinanzeigen
-search pages, fetches at most 12 detail pages per run (cheapest candidates
-first), applies keyword/price/condition filters, scores scam heuristics, looks up
-a reference price, and notifies on the price gate. eBay, mydealz and the shop
-watcher come in milestone 5.
+What a first run can and cannot do without an AI key: it fetches search pages,
+fetches at most 12 detail pages per run (cheapest candidates first), applies
+keyword/price/condition filters, scores scam heuristics, looks up a reference
+price, and notifies on the price gate.
+
+### Sources
+
+| Source | How it works | Notes |
+|---|---|---|
+| Kleinanzeigen.de | HTML search + detail pages | Full scam heuristics; ≥5 min interval |
+| eBay.de | Official Browse API | Needs App ID/Cert ID; fixed price + auction; seller feedback |
+| mydealz.de | Public RSS feed (`/rss/new`) | Filtered locally by your query; shop deals, no classifieds scam rules |
+| Shop product URL | One or more URLs in the query field | JSON-LD → OpenGraph → microdata; Amazon best effort |
+
+Geizhals is kept as a placeholder: it answers with a Cloudflare challenge, so the
+reference chain in Settings is used instead.
 
 ## AI judge
 

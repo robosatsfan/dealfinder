@@ -146,6 +146,11 @@ def parse_condition(text: str | None) -> str | None:
     if not text:
         return None
     value = text.lower()
+    # schema.org itemCondition URLs and English API values
+    if "usedcondition" in value or "refurbishedcondition" in value or "damagedcondition" in value:
+        return "used"
+    if "newcondition" in value or value in ("new", "brand new"):
+        return "new"
     if "neu" in value and "wie neu" not in value and "neuwertig" not in value:
         return "new"
     if any(word in value for word in ("gebraucht", "benutzt", "wie neu", "neuwertig", "defekt", "beschädigt")):

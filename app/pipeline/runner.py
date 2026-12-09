@@ -257,9 +257,12 @@ async def _evaluate(
     row = _persist(session, raw, search.id, status="new", reason=None)
     result.new += 1
 
+    lookup_text = search.query or raw.title
+    if "://" in lookup_text:
+        lookup_text = raw.title
     ctx_prices: PriceContext = await resolve_reference(
         session,
-        search_text=search.query or raw.title,
+        search_text=lookup_text,
         product_key=row.product_key,
         current_price=row.price,
         result=result,
@@ -513,7 +516,7 @@ async def _run(session: Session, search: Search, result: RunResult, *, notify: b
         needs_details = (
             source_impl is not None
             and not raw.extra.get("details_fetched")
-            and candidate.source in ("kleinanzeigen",)
+            and candidate.source in ("kleinanzeigen", "ebay")
         )
         if needs_details and details_budget > 0 and not detail_blocked:
             try:

@@ -122,6 +122,13 @@ def evaluate(
     if ctx.seller_flagged:
         add("seller_flagged", "seller was previously flagged as a scammer")
 
+    # Shop deals (mydealz, product watches) are not classifieds: the scam
+    # surface is the shop, not the private seller. Price anomalies are the
+    # point of a deal, so none of the classified heuristics apply.
+    if listing.source in ("mydealz", "shop", "geizhals") or listing.extra.get("shop_deal"):
+        assessment.reasons = assessment.reasons[:6]
+        return assessment
+
     # -- price anomaly --------------------------------------------------
     if listing.price is not None and listing.price <= 5 and (ctx.median_price or ctx.new_price or 0) > 100:
         reference = ctx.median_price or ctx.new_price
